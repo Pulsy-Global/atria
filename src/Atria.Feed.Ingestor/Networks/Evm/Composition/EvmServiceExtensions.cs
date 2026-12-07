@@ -21,7 +21,7 @@ namespace Atria.Feed.Ingestor.Networks.Evm.Composition;
 /// </summary>
 public static class EvmServiceExtensions
 {
-    public static IServiceCollection AddEvmModule(this IServiceCollection services)
+    public static void AddEvmModule(this IServiceCollection services)
     {
         services.AddTransient<ReorgHeaderHandler>();
 
@@ -45,9 +45,6 @@ public static class EvmServiceExtensions
             return new EvmWebSocketClient(logger, networkOptions.Value.NetworkOptions, metrics);
         });
 
-        // The EVM WebSocket newHeads subscription is the module's head signal.
         services.AddSingleton<IHeadSignalSource>(sp => sp.GetRequiredService<IEvmWebSocketClient>());
-
-        return services;
     }
 }

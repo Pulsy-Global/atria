@@ -72,6 +72,26 @@ public class ServiceExtensionsTests
     }
 
     [Fact]
+    public void AddNetworkModule_DescriptorWithoutAttribute_IsNotDiscovered()
+    {
+        var services = new ServiceCollection();
+
+        var act = () => services.AddNetworkModule(BuildConfig("plain-group", "Unattributed", "plain-mainnet"));
+
+        act.Should().Throw<NotSupportedException>();
+    }
+
+    [Fact]
+    public void AddNetworkModule_AttributeWithoutInterface_IsNotDiscovered()
+    {
+        var services = new ServiceCollection();
+
+        var act = () => services.AddNetworkModule(BuildConfig("bogus-group", "attribute-only", "bogus-mainnet"));
+
+        act.Should().Throw<NotSupportedException>();
+    }
+
+    [Fact]
     public void AddNetworkModule_MissingNetworkId_ThrowsInvalidOperation()
     {
         var services = new ServiceCollection();
