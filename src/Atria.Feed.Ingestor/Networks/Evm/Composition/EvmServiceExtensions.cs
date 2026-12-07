@@ -23,19 +23,26 @@ public static class EvmServiceExtensions
 {
     public static void AddEvmModule(this IServiceCollection services)
     {
+        services.AddNodeClients();
+        services.AddWebSocketClients();
+        services.AddChainAdapters();
+    }
+
+    private static void AddNodeClients(this IServiceCollection services)
+    {
         services.AddTransient<ReorgHeaderHandler>();
 
         services.AddHttpClient(EvmClientFactory.HttpClientName)
             .AddHttpMessageHandler<ReorgHeaderHandler>();
 
         services.AddSingleton<EvmClientFactory>();
+        services.AddSingleton<IClientFactory<EvmClient>>(sp => sp.GetRequiredService<EvmClientFactory>());
         services.AddSingleton(sp => sp.GetRequiredService<EvmClientFactory>().CreateClient());
         services.AddSingleton<EvmRetryHandler>();
+    }
 
-        services.AddSingleton<IChainBlockSource>(sp =>
-            new EvmBlockSource(sp.GetRequiredService<EvmClient>()));
-        services.AddSingleton<IIngestorChainModule, EvmChainModule>();
-
+    private static void AddWebSocketClients(this IServiceCollection services)
+    {
         services.AddSingleton<IEvmWebSocketClient>(sp =>
         {
             var networkOptions = sp.GetRequiredService<IOptions<IngestorNetworkOptions>>();
@@ -46,5 +53,12 @@ public static class EvmServiceExtensions
         });
 
         services.AddSingleton<IHeadSignalSource>(sp => sp.GetRequiredService<IEvmWebSocketClient>());
+    }
+
+    private static void AddChainAdapters(this IServiceCollection services)
+    {
+        services.AddSingleton<IChainBlockSource>(sp =>
+            new EvmBlockSource(sp.GetRequiredService<EvmClient>()));
+        services.AddSingleton<IIngestorChainModule, EvmChainModule>();
     }
 }

@@ -2,9 +2,11 @@ using Atria.Common.Messaging.ServiceBus;
 using Atria.Common.Models.Options;
 using Atria.Contracts.Events.Blockchain;
 using Atria.Contracts.Subjects.Blockchain;
-using Atria.Feed.Ingestor.ChainClients;
-using Atria.Feed.Ingestor.ChainClients.Interfaces;
 using Atria.Feed.Ingestor.Config.Options;
+using Atria.Feed.Ingestor.Networks.Evm.Clients;
+using Atria.Feed.Ingestor.Networks.Evm.Clients.Handlers;
+using Atria.Feed.Ingestor.Networks.Evm.Interfaces;
+using Atria.Feed.Ingestor.Networks.Evm.Models;
 using Atria.Feed.Ingestor.Observability;
 using Atria.Pipeline.Stores;
 using Microsoft.Extensions.Hosting;
@@ -202,7 +204,7 @@ public class RealtimePublisher : BackgroundService
     private async Task<(bool RequiresRewind, BigInteger RewindTo)> ProcessFetchedBlockAsync(
         BigInteger nextBlock,
         BigInteger lastProcessed,
-        ChainClients.Models.BlockData blockData,
+        BlockData blockData,
         CancellationToken ct)
     {
         var currentHash = blockData.Block.Block.Hash;
@@ -305,7 +307,7 @@ public class RealtimePublisher : BackgroundService
     }
 
     private async Task ProcessBlockAsync(
-        ChainClients.Models.BlockData blockData,
+        BlockData blockData,
         BigInteger blockNumber,
         bool isReorg,
         CancellationToken ct)

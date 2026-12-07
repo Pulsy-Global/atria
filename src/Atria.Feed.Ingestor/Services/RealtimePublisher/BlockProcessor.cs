@@ -1,6 +1,6 @@
 using Atria.Common.Models.Options;
-using Atria.Feed.Ingestor.ChainClients.Models;
 using Atria.Feed.Ingestor.Config.Options;
+using Atria.Feed.Ingestor.Networks.Evm.Models;
 using Atria.Pipeline.Options;
 using Atria.Pipeline.Stores;
 using Microsoft.Extensions.Logging;

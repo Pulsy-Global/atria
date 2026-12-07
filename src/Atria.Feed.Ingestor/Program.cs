@@ -21,9 +21,7 @@ builder.Services.ConfigureIngestorOptions(builder.Configuration);
 builder.Services.AddMessaging(builder.Configuration);
 builder.Services.AddBlockProvider(builder.Configuration);
 builder.Services.AddNatsHealthChecks(builder.Configuration);
-builder.Services.AddNodeClient();
-builder.Services.AddRealtimePublisher();
-builder.Services.AddHostedService<DataRequestService>();
+builder.Services.AddNetworkModule(builder.Configuration);
 builder.Services.AddHostedService<ChainHeadRequestHandler>();
 
 var app = builder.Build();

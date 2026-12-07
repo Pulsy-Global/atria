@@ -1,8 +1,6 @@
 using Atria.Common.Extensions;
 using Atria.Common.Helpers.Json;
 using Atria.Common.Models.Options;
-using Atria.Feed.Ingestor.ChainClients;
-using Atria.Feed.Ingestor.ChainClients.Interfaces;
 using Atria.Feed.Ingestor.Config.Options;
 using Atria.Feed.Ingestor.Helpers;
 using Atria.Feed.Ingestor.Observability;
@@ -10,8 +8,6 @@ using Atria.Feed.Ingestor.Services;
 using Atria.Feed.Ingestor.Services.RealtimePublisher;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Newtonsoft.Json;
 
 namespace Atria.Feed.Ingestor.Extensions;
@@ -55,49 +51,9 @@ public static class ServiceExtensions
 
         descriptor.Register(services, configuration);
 
-        // Core pipeline is mandatory for every module — guaranteed here so a
-        // module's Register only has to declare its own chain-specific services.
         AddChainIngestionCore(services);
     }
 
-    public static void AddNodeClient(this IServiceCollection services)
-    {
-        services.AddTransient<ReorgHeaderHandler>();
-        services.AddSingleton<IngestorMetricsRecorder>();
-
-        services.AddHttpClient(EvmClientFactory.HttpClientName)
-            .AddHttpMessageHandler<ReorgHeaderHandler>();
-
-        services.AddSingleton<IClientFactory<EvmClient>, EvmClientFactory>();
-        services.AddSingleton<EvmRetryService>();
-
-        JsonConvert.DefaultSettings = () => new JsonSerializerSettings
-        {
-            MaxDepth = AtriaJsonSerializerOptions.MaxDepth,
-        };
-    }
-
-    public static void AddRealtimePublisher(this IServiceCollection services)
-    {
-        services.AddSingleton<IEvmWebSocketClient>(sp =>
-        {
-            var networkOptions = sp.GetRequiredService<IOptions<IngestorNetworkOptions>>();
-            var logger = sp.GetRequiredService<ILogger<EvmWebSocketClient>>();
-            var metrics = sp.GetRequiredService<IngestorMetricsRecorder>();
-
-            return new EvmWebSocketClient(logger, networkOptions.Value.NetworkOptions, metrics);
-        });
-
-        services.AddSingleton<BlockProcessor>();
-        services.AddSingleton<ServiceStateManager>();
-
-        services.AddHostedService<RealtimePublisher>();
-    }
-
-    /// <summary>
-    /// Protocol-agnostic ingestion pipeline shared by every network module:
-    /// head polling, reorg handling, KV storing and test-data request handling.
-    /// </summary>
     private static void AddChainIngestionCore(IServiceCollection services)
     {
         services.AddSingleton<IngestorMetricsRecorder>();
