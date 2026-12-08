@@ -1,7 +1,7 @@
-using Atria.Contracts.Events.Blockchain.Evm.BlockWithLogs.Models;
-using Atria.Contracts.Events.Blockchain.Evm.BlockWithTransactions.Models;
-using Atria.Contracts.Events.Blockchain.Evm.DebugTrace.Models;
-using Atria.Contracts.Events.Blockchain.Evm.DebugTrace.Models.Response;
+using Atria.Feed.Ingestor.Networks.Evm.Contracts.BlockWithLogs.Models;
+using Atria.Feed.Ingestor.Networks.Evm.Contracts.BlockWithTransactions.Models;
+using Atria.Feed.Ingestor.Networks.Evm.Contracts.DebugTrace.Models;
+using Atria.Feed.Ingestor.Networks.Evm.Contracts.DebugTrace.Models.Response;
 using Mapster;
 using Nethereum.Hex.HexTypes;
 using Nethereum.RPC.Eth.DTOs;

@@ -40,6 +40,8 @@ public static class ServiceExtensions
 
         services.Configure<NetworksConfig>(configuration);
 
+        services.Configure<NetworkFamiliesConfig>(configuration);
+
         var localStorageSection = configuration.GetSection(LocalStorageOptions.SectionName);
         var s3StorageSection = configuration.GetSection(S3StorageOptions.SectionName);
         var enabledType = configuration.GetValue<FileSystemType>("FileSystem:Type");

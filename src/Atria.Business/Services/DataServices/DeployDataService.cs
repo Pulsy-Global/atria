@@ -387,7 +387,7 @@ public class DeployDataService : IDeployDataService
 
     public async Task<TestResult> TestFeedDeployAsync(TestRequest request, CancellationToken ct)
     {
-        var feedDataType = ConvertAtriaDataTypeToFeedDataType(request.DataType);
+        var feedDataType = LegacyFeedDataType(request.DataType);
 
         var result = await _feedEventPublisher.ExecuteFeedTestAsync(request, feedDataType, ct);
 
@@ -425,13 +425,20 @@ public class DeployDataService : IDeployDataService
         return await reader.ReadToEndAsync(ct);
     }
 
-    private FeedDataType ConvertAtriaDataTypeToFeedDataType(AtriaDataType dataType) =>
+    /// <summary>
+    /// Fills the frozen legacy <see cref="FeedDataType"/> wire member. New
+    /// consumers read FeedDeployRequest.DatasetId instead; values outside the
+    /// original EVM triple fall back to the enum default (the filler must not
+    /// throw — the string id carries the truth).
+    /// TODO(platform): remove with the FeedDataType member.
+    /// </summary>
+    private FeedDataType LegacyFeedDataType(AtriaDataType dataType) =>
         dataType switch
         {
             AtriaDataType.BlockWithLogs => FeedDataType.Logs,
             AtriaDataType.BlockWithTraces => FeedDataType.Traces,
             AtriaDataType.BlockWithTransactions => FeedDataType.Transactions,
-            _ => throw new ArgumentOutOfRangeException(nameof(dataType), $"Unknown data type: {dataType}")
+            _ => default,
         };
 
     private async Task DeactivatePreviousDeploysAsync(IUnitOfWork uow, Guid feedId, CancellationToken ct)
@@ -562,12 +569,13 @@ public class DeployDataService : IDeployDataService
             FilterCode: filterCode,
             FunctionCode: functionCode,
             OutputIds: feed.FeedOutputs.Select(x => x.OutputId.ToString()).ToList(),
-            FeedDataType: ConvertAtriaDataTypeToFeedDataType(feed.DataType),
+            FeedDataType: LegacyFeedDataType(feed.DataType),
             Type: string.IsNullOrEmpty(filterCode) ? FeedType.Passthrough : FeedType.Filtered,
             BlockDelay: feed.BlockDelay,
             ErrorHandling: (Contracts.Events.Feed.Enums.ErrorHandlingStrategy)(int)feed.ErrorHandling,
             EkvNamespace: resourceNamespace,
-            ResourceNamespace: resourceNamespace);
+            ResourceNamespace: resourceNamespace,
+            DatasetId: feed.DataType.ToDatasetId());
 
         await _feedEventPublisher.PublishFeedDeployAsync(req, ct);
     }

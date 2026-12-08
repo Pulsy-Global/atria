@@ -70,6 +70,7 @@ public static class ServiceExtensions
 
         services.AddHostedService<RealtimePublisher>();
         services.AddHostedService<DataRequestService>();
+        services.AddHostedService<ChainHeadRequestHandler>();
     }
 
     private static string ResolveNetworkFamily(IConfiguration configuration)

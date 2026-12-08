@@ -1,4 +1,5 @@
 using Atria.Common.Exceptions;
+using Atria.Common.Extensions;
 using Atria.Common.Messaging.RequestReply;
 using Atria.Common.Models.Options;
 using Atria.Contracts.Events.Blockchain;
@@ -16,16 +17,19 @@ namespace Atria.Core.Business.Managers;
 public class ConfigManager : BaseManager, IConfigManager
 {
     private readonly NetworksConfig _networksConfig;
+    private readonly NetworkFamiliesConfig _familiesConfig;
     private readonly IRequestClient _requestClient;
 
     public ConfigManager(
         ILogger<ConfigManager> logger,
         IMapper mapper,
         IOptions<NetworksConfig> networksConfig,
+        IOptions<NetworkFamiliesConfig> familiesConfig,
         IRequestClient requestClient)
         : base(logger, mapper)
     {
         _networksConfig = networksConfig.Value;
+        _familiesConfig = familiesConfig.Value;
         _requestClient = requestClient;
     }
 
@@ -42,7 +46,7 @@ public class ConfigManager : BaseManager, IConfigManager
                     .Select(env =>
                     {
                         var envDto = Mapper.Map<EnvironmentDto>(env);
-                        envDto.AvailableDatasets = GetAvailableDatasets(env.DebugRequestsEnabled);
+                        envDto.AvailableDatasets = GetAvailableDatasets(n.NetworkFamily, env.DebugRequestsEnabled);
                         return envDto;
                     })
                     .ToArray();
@@ -104,17 +108,47 @@ public class ConfigManager : BaseManager, IConfigManager
         return null;
     }
 
-    private AtriaDataType[] GetAvailableDatasets(bool debugRequestsEnabled)
+    /// <summary>
+    /// The UI dataset vocabulary comes from network-families.json: ids the
+    /// family declares, mapped onto their AtriaDataType members. An id with
+    /// no registered member is a vocabulary drift — warned and skipped, the
+    /// feed can never offer what the ingestor would not serve. "traces"
+    /// stays gated by DebugRequestsEnabled, as debug RPC is provider-bound.
+    /// </summary>
+    private AtriaDataType[] GetAvailableDatasets(string networkFamily, bool debugRequestsEnabled)
     {
-        var datasets = new List<AtriaDataType>
-        {
-            AtriaDataType.BlockWithTransactions,
-            AtriaDataType.BlockWithLogs,
-        };
+        var family = _familiesConfig.GetFamily(networkFamily);
 
-        if (debugRequestsEnabled)
+        if (family is null || family.Disabled)
         {
-            datasets.Add(AtriaDataType.BlockWithTraces);
+            Logger.LogWarning(
+                "Network family {Family} is not declared (or disabled) in network-families.json; no datasets offered",
+                networkFamily);
+
+            return [];
+        }
+
+        var datasets = new List<AtriaDataType>();
+
+        foreach (var datasetId in family.DataTypes)
+        {
+            if (!AtriaDataTypeExtensions.TryFromDatasetId(datasetId, out var dataType))
+            {
+                Logger.LogWarning(
+                    "Family {Family} declares dataset id {DatasetId} with no AtriaDataType member; skipped",
+                    networkFamily,
+                    datasetId);
+
+                continue;
+            }
+
+            if (!debugRequestsEnabled
+                && string.Equals(datasetId, Blockchain.DataTypes.Traces, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            datasets.Add(dataType);
         }
 
         return datasets.ToArray();

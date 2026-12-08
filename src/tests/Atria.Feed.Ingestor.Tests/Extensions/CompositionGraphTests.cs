@@ -56,6 +56,7 @@ public class CompositionGraphTests
             typeof(ServiceStateManager),
             typeof(BlockProcessor),
             typeof(DataRequestService),
+            typeof(ChainHeadRequestHandler),
             typeof(IChainBlockSource),
             typeof(IIngestorChainModule),
             typeof(IHeadSignalSource),
@@ -103,6 +104,7 @@ public class CompositionGraphTests
         {
             typeof(RealtimePublisher),
             typeof(DataRequestService),
+            typeof(ChainHeadRequestHandler),
             typeof(ServiceStateManager),
             typeof(BlockProcessor),
             typeof(IChainBlockSource),
@@ -149,6 +151,7 @@ public class CompositionGraphTests
 
         hosted.Should().ContainSingle(s => s is RealtimePublisher);
         hosted.Should().ContainSingle(s => s is DataRequestService);
+        hosted.Should().ContainSingle(s => s is ChainHeadRequestHandler);
         provider.GetServices<IHeadSignalSource>().Should().BeEmpty(
             "because the fake family registers no push signals; the publisher"
             + " must therefore compose polling-only via IEnumerable<IHeadSignalSource>");

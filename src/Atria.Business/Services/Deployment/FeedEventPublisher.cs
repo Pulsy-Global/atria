@@ -6,6 +6,7 @@ using Atria.Common.Messaging.ServiceBus;
 using Atria.Contracts.Events.Feed;
 using Atria.Contracts.Events.Feed.Enums;
 using Atria.Contracts.Subjects.Feed;
+using Atria.Core.Data.Entities.Enums;
 
 namespace Atria.Business.Services.Deployment;
 
@@ -35,7 +36,8 @@ public class FeedEventPublisher : IFeedEventPublisher
             OutputIds: request.OutputsIds,
             Type: string.IsNullOrEmpty(request.FilterCode) ? FeedType.Passthrough : FeedType.Filtered,
             EkvNamespace: resourceNamespace,
-            ResourceNamespace: resourceNamespace);
+            ResourceNamespace: resourceNamespace,
+            DatasetId: request.DataType.ToDatasetId());
 
         var req = new FeedTestRequest(
             DeployRequest: deployRequest,
