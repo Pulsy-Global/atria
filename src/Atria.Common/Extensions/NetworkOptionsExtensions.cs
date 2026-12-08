@@ -12,17 +12,19 @@ public static class NetworksConfigExtensions
 
     /// <summary>
     /// Finds the family declaration matching <paramref name="familyKey"/>
-    /// (case-insensitive, so config casing never breaks resolution).
-    /// Returns null when the family is not declared.
+    /// (case-insensitive, so config casing never breaks resolution). Returns
+    /// null when the family — or the whole vocabulary — is not declared: a
+    /// host that never adopted families has no network-families.json, so its
+    /// bound config may be empty or absent entirely.
     /// </summary>
     public static NetworkFamilyOptions? GetFamily(
-        this NetworkFamiliesConfig familiesConfiguration,
+        this NetworkFamiliesConfig? familiesConfiguration,
         string familyKey)
     {
-        var entry = familiesConfiguration.NetworkFamilies
+        var entry = familiesConfiguration?.NetworkFamilies
             .FirstOrDefault(kv => string.Equals(kv.Key, familyKey, StringComparison.OrdinalIgnoreCase));
 
-        return entry.Value;
+        return entry?.Value;
     }
 
     public static NetworkGroupOptions GetNetworkGroupByEnvironmentId(

@@ -119,10 +119,10 @@ public class ConfigManager : BaseManager, IConfigManager
     {
         var family = _familiesConfig.GetFamily(networkFamily);
 
-        if (family is null || family.Disabled)
+        if (family is null || family.Disabled || family.DataTypes is not { Count: > 0 })
         {
             Logger.LogWarning(
-                "Network family {Family} is not declared (or disabled) in network-families.json; no datasets offered",
+                "Network family {Family} is not declared, disabled or declares no datasets in network-families.json; no datasets offered",
                 networkFamily);
 
             return [];
