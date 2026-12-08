@@ -191,6 +191,65 @@ public class CompositionGraphTests
             $"a new family is added; found: {string.Join(", ", offenders.Select(o => $"{o.Owner?.Name}.{o.Type.Name}"))}");
     }
 
+    /// <summary>
+    /// Import-level purity: constructor checks cannot see static calls, string
+    /// vocabulary or Mapster rules, so shared sources are additionally scanned
+    /// as text. A network family may be referenced only from its own folder
+    /// under Networks/ — adding a family must never edit core files.
+    /// </summary>
+    [Fact]
+    public void IngestorSources_OutsideNetworks_DoNotReferenceAnyFamilyVocabulary()
+    {
+        var sourceRoot = FindIngestorSourceRoot();
+
+        var forbidden = new[]
+        {
+            "Atria.Feed.Ingestor.Networks.Evm",
+            "Atria.Contracts.Events.Blockchain.Evm",
+            "using Nethereum",
+        };
+
+        var offenders = Directory
+            .EnumerateFiles(sourceRoot, "*.cs", SearchOption.AllDirectories)
+            .Where(f => !IsInFamilyFolder(f, sourceRoot) && !IsInBuildFolder(f))
+            .Select(f => new { File = f, Text = File.ReadAllText(f) })
+            .Where(x => forbidden.Any(v => x.Text.Contains(v, StringComparison.Ordinal)))
+            .Select(x => Path.GetRelativePath(sourceRoot, x.File))
+            .ToList();
+
+        offenders.Should().BeEmpty(
+            "because family vocabulary outside Networks/<Family> couples the shared " +
+            $"pipeline to one chain type; found: {string.Join(", ", offenders)}");
+    }
+
+    private static bool IsInFamilyFolder(string file, string sourceRoot)
+        => Path.GetRelativePath(sourceRoot, file)
+            .StartsWith("Networks" + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+
+    private static bool IsInBuildFolder(string file)
+        => file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+        || file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
+
+    private static string FindIngestorSourceRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+
+        while (dir != null)
+        {
+            var candidate = Path.Combine(dir.FullName, "src", "Atria.Feed.Ingestor");
+
+            if (Directory.Exists(candidate))
+            {
+                return candidate;
+            }
+
+            dir = dir.Parent;
+        }
+
+        throw new InvalidOperationException(
+            $"Could not locate the Atria.Feed.Ingestor source directory above {AppContext.BaseDirectory}.");
+    }
+
     private static IEnumerable<Type> Unwrap(Type type)
     {
         yield return type;

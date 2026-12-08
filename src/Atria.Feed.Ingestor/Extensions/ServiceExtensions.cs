@@ -91,11 +91,6 @@ public static class ServiceExtensions
         return networksConfig.GetNetworkGroupByEnvironmentId(networkId).NetworkFamily;
     }
 
-    /// <summary>
-    /// Family behavior comes from network-families.json: an undeclared or
-    /// disabled family stops the process at startup, never silently ingests
-    /// an empty dataset vocabulary.
-    /// </summary>
     private static NetworkFamilyOptions ResolveFamilyOptions(NetworkFamiliesConfig? familiesConfig, string familyKey)
     {
         if (familiesConfig == null)
@@ -115,7 +110,7 @@ public static class ServiceExtensions
             throw new InvalidOperationException($"Network family '{familyKey}' is disabled.");
         }
 
-        if (family.DataTypes.Count == 0)
+        if (family.DataTypes is null || family.DataTypes.Count == 0)
         {
             throw new InvalidOperationException($"Network family '{familyKey}' declares no data types.");
         }

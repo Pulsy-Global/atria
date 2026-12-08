@@ -7,7 +7,7 @@ using Nethereum.Hex.HexTypes;
 using Nethereum.RPC.Eth.DTOs;
 using BlockWithTransactions = Nethereum.RPC.Eth.DTOs.BlockWithTransactions;
 
-namespace Atria.Feed.Ingestor.Mapper.Mappings;
+namespace Atria.Feed.Ingestor.Networks.Evm.Mapper;
 
 public class IngestorMapping : IRegister
 {
