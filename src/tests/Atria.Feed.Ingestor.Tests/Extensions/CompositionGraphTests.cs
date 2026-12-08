@@ -60,7 +60,6 @@ public class CompositionGraphTests
             typeof(IIngestorChainModule),
             typeof(IHeadSignalSource),
             typeof(IEvmWebSocketClient),
-            typeof(IClientFactory<EvmClient>),
             typeof(EvmClientFactory),
         };
 
@@ -88,11 +87,8 @@ public class CompositionGraphTests
     /// <summary>
     /// The core promise: a chain family lives only under Networks/&lt;Family&gt;
     /// and reaches the pipeline through the generic contracts. FakeChain is a
-    /// family the shared code has never heard of, yet the whole graph of the
-    /// migrated hosted services composes and resolves against it.
-    /// DataRequestService is intentionally NOT a root here: it still builds an
-    /// EvmClient via IClientFactory&lt;EvmClient&gt; (pending its own
-    /// conversion to IChainBlockSource).
+    /// family the shared code has never heard of, yet the whole hosted graph
+    /// composes and resolves against it.
     /// </summary>
     [Fact]
     public void AddNetworkModule_FakeGraph_EveryConstructorDependencyIsRegistered()
@@ -106,6 +102,7 @@ public class CompositionGraphTests
         var roots = new[]
         {
             typeof(RealtimePublisher),
+            typeof(DataRequestService),
             typeof(ServiceStateManager),
             typeof(BlockProcessor),
             typeof(IChainBlockSource),
@@ -144,14 +141,14 @@ public class CompositionGraphTests
                 && sd.ImplementationType.Namespace != null
                 && sd.ImplementationType.Namespace.StartsWith("Atria.Feed.Ingestor.Networks.Evm", StringComparison.Ordinal));
 
-        // DataRequestService is registered as IHostedService and is still
-        // EVM-typed (IClientFactory<EvmClient>), so the full hosted set is
-        // deliberately NOT enumerated here — it throws until the service's own
-        // conversion. RealtimePublisher is likewise AddHostedService-only, so
-        // it is covered by the dependency-graph test above; its resolvable
-        // collaborators are checked directly:
+        // DataRequestService is registered as IHostedService only (as is
+        // RealtimePublisher), so the whole hosted set is enumerated here:
         var provider = services.BuildServiceProvider();
 
+        var hosted = provider.GetServices<IHostedService>().ToList();
+
+        hosted.Should().ContainSingle(s => s is RealtimePublisher);
+        hosted.Should().ContainSingle(s => s is DataRequestService);
         provider.GetServices<IHeadSignalSource>().Should().BeEmpty(
             "because the fake family registers no push signals; the publisher"
             + " must therefore compose polling-only via IEnumerable<IHeadSignalSource>");
@@ -162,9 +159,9 @@ public class CompositionGraphTests
     }
 
     /// <summary>
-    /// TODO(DataRequestService): it is the last core consumer of family types
-    /// (IClientFactory&lt;EvmClient&gt;) and is excluded below — drop the
-    /// exclusion together with its conversion to IChainBlockSource.
+    /// Absolute contract: no type of the shared pipeline may take a network
+    /// family type in its constructor — a new family must be addable by
+    /// writing Networks/&lt;Family&gt; only.
     /// </summary>
     [Fact]
     public void CorePipelineTypes_HaveNoConstructorDependencyOnAnyNetworkFamily()
@@ -180,8 +177,7 @@ public class CompositionGraphTests
             .GetTypes()
             .Where(t => t.Namespace != null
                 && coreNamespaces.Any(ns => t.Namespace.StartsWith(ns, StringComparison.Ordinal))
-                && !t.IsAbstract
-                && t != typeof(DataRequestService))
+                && !t.IsAbstract)
             .SelectMany(t => t.GetConstructors(BindingFlags.Public | BindingFlags.Instance))
             .SelectMany(ctor => ctor.GetParameters()
                 .Select(p => new { Owner = ctor.DeclaringType, Type = p.ParameterType }))

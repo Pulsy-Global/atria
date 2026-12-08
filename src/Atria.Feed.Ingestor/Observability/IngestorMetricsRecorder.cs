@@ -21,7 +21,8 @@ public sealed class IngestorMetricsRecorder
     private static readonly Histogram<double> StoreDuration = AtriaMeters.Observability.CreateHistogram<double>(
         "atria.ingestor.block.store.duration",
         "s");
-    private static readonly Counter<long> WebSocketLifecycle = AtriaMeters.Observability.CreateCounter<long>(
+
+    private static readonly Counter<long> HeadSignalLifecycle = AtriaMeters.Observability.CreateCounter<long>(
         "atria.ingestor.websocket.lifecycle",
         "{event}");
     private static readonly Counter<long> Reorganizations = AtriaMeters.Observability.CreateCounter<long>(
@@ -88,7 +89,11 @@ public sealed class IngestorMetricsRecorder
             new KeyValuePair<string, object?>("reorg", isReorg));
     }
 
-    public void RecordWebSocketEvent(string eventName) => WebSocketLifecycle.Add(
+    /// <summary>
+    /// Counts head-signal lifecycle events (connecting/connected/disconnected/
+    /// timeout/error). The underlying counter keeps the "websocket" name.
+    /// </summary>
+    public void RecordHeadSignalEvent(string eventName) => HeadSignalLifecycle.Add(
         1,
         new KeyValuePair<string, object?>("chain", _chain),
         new KeyValuePair<string, object?>("event", eventName));

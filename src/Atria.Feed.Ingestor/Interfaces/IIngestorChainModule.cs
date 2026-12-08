@@ -9,16 +9,9 @@ namespace Atria.Feed.Ingestor.Interfaces;
 /// </summary>
 public interface IIngestorChainModule
 {
-    /// <summary>Gets network family key matched against "NetworkFamily" in networks-config.json.</summary>
     string Family { get; }
 
-    /// <summary>Gets canonical dataset ids this module publishes, e.g. "transactions", "logs".</summary>
     IReadOnlyCollection<string> DataIds { get; }
 
-    /// <summary>
-    /// Called before a block is persisted: gives the module a chance to stamp
-    /// chain-specific metadata (e.g. the "isReorg" flag inside EVM dataset
-    /// payloads) on opaque datasets.
-    /// </summary>
     void ApplyReorgMetadata(FetchedBlock block, bool isReorg);
 }

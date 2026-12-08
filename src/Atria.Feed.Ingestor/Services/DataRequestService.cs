@@ -2,11 +2,11 @@ using Atria.Common.Messaging.ServiceBus;
 using Atria.Common.Models.Options;
 using Atria.Contracts.Events.Feed;
 using Atria.Contracts.Events.Feed.Enums;
+using Atria.Contracts.Subjects.Blockchain;
 using Atria.Contracts.Subjects.Feed;
 using Atria.Feed.Ingestor.Config.Options;
-using Atria.Feed.Ingestor.Networks.Evm.Clients;
-using Atria.Feed.Ingestor.Networks.Evm.Interfaces;
-using Atria.Feed.Ingestor.Networks.Evm.Models;
+using Atria.Feed.Ingestor.Interfaces;
+using Atria.Feed.Ingestor.Models;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -17,18 +17,18 @@ namespace Atria.Feed.Ingestor.Services;
 public class DataRequestService : BackgroundService
 {
     private readonly ILogger<DataRequestService> _logger;
-    private readonly EvmClient _evmClient;
+    private readonly IChainBlockSource _blockSource;
     private readonly NetworkOptions _chainOptions;
     private readonly IServiceBus _serviceBus;
 
     public DataRequestService(
         ILogger<DataRequestService> logger,
-        IClientFactory<EvmClient> evmClientFactory,
+        IChainBlockSource blockSource,
         IOptions<IngestorNetworkOptions> networksOptions,
         IServiceBus serviceBus)
     {
         _logger = logger;
-        _evmClient = evmClientFactory.CreateClient();
+        _blockSource = blockSource;
         _chainOptions = networksOptions.Value.NetworkOptions;
         _serviceBus = serviceBus;
     }
@@ -37,6 +37,32 @@ public class DataRequestService : BackgroundService
     {
         var testRequestSubject = FeedSubjects.System.TestData(_chainOptions.Id);
         await TestRequestSubscriptionAsync(testRequestSubject, ct);
+    }
+
+    /// <summary>
+    /// Maps the wire <see cref="FeedDataType"/> onto the canonical dataset id
+    /// and looks it up in the fetched block. Dataset keys are produced by the
+    /// active network module, so ids it does not publish answer "unsupported".
+    /// TODO(platform): the enum vocabulary lives in Atria.Contracts and is
+    /// shared with Business/Runtime; the request contract switches to string
+    /// dataset ids when the platform does.
+    /// </summary>
+    private static bool TryResolveDataset(FeedDataType dataType, FetchedBlock block, out object? data)
+    {
+        data = null;
+
+        string dataTypeId;
+
+        try
+        {
+            dataTypeId = Blockchain.DataTypes.FromFeedDataType(dataType);
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+
+        return block.Datasets.TryGetValue(dataTypeId, out data);
     }
 
     private async Task TestRequestSubscriptionAsync(string subject, CancellationToken ct)
@@ -75,10 +101,10 @@ public class DataRequestService : BackgroundService
         try
         {
             var targetBlock = BigInteger.Parse(blockNumber);
-            var blockData = await _evmClient.GetByBlockNumberAsync(targetBlock, ct);
-            var data = ExtractDataByType(dataType, blockData);
 
-            if (data != null)
+            var block = await _blockSource.FetchBlockAsync(targetBlock, BlockFetchMode.Live, ct);
+
+            if (TryResolveDataset(dataType, block, out var data))
             {
                 await SendResponseAsync(replyTo, data, null, ct);
             }
@@ -95,17 +121,6 @@ public class DataRequestService : BackgroundService
             _logger.LogError(ex, errorMessage);
             await SendResponseAsync(replyTo, null, errorMessage, ct);
         }
-    }
-
-    private object? ExtractDataByType(FeedDataType dataType, BlockData blockData)
-    {
-        return dataType switch
-        {
-            FeedDataType.Transactions => blockData.Block,
-            FeedDataType.Logs => blockData.Logs,
-            FeedDataType.Traces => blockData.Traces,
-            _ => null
-        };
     }
 
     private async Task SendResponseAsync(string replyTo, object? data, string? error = null, CancellationToken ct = default)

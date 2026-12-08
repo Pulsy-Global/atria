@@ -135,7 +135,7 @@ public class BlockProcessor
         var currentTail = tail.Value;
         while (newHead - currentTail >= maxBlocks)
         {
-            await _blockStore.DeleteBlockAsync(chainId, currentTail, ct);
+            await _blockStore.DeleteBlockAsync(chainId, currentTail, _chainModule.DataIds, ct);
             await _stateStore.DeleteBlockHashAsync(chainId, currentTail, ct);
             currentTail++;
         }

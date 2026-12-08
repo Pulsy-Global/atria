@@ -46,20 +46,20 @@ public class EvmWebSocketClient : IEvmWebSocketClient
         try
         {
             _logger.LogInformation("Connecting WebSocket to {WsUrl} for {Chain}", _chainOptions.NodeWsUrl, _chainOptions.Id);
-            _metrics.RecordWebSocketEvent("connecting");
+            _metrics.RecordHeadSignalEvent("connecting");
 
             await ws.StartAsync();
             await subscription.SubscribeAsync();
 
             _logger.LogInformation("WebSocket connected for {Chain}", _chainOptions.Id);
-            _metrics.RecordWebSocketEvent("connected");
+            _metrics.RecordHeadSignalEvent("connected");
 
             using var reg = timeoutCts.Token.Register(() => completion.TrySetCanceled(ct));
             await completion.Task;
         }
         finally
         {
-            _metrics.RecordWebSocketEvent("disconnected");
+            _metrics.RecordHeadSignalEvent("disconnected");
             await DisposeQuietlyAsync(subscription, ws);
         }
     }

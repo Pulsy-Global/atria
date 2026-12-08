@@ -1,6 +1,5 @@
 using Atria.Feed.Ingestor.Config.Options;
 using Atria.Feed.Ingestor.Networks.Evm.Clients.Http;
-using Atria.Feed.Ingestor.Networks.Evm.Interfaces;
 using Atria.Feed.Ingestor.Observability;
 using MapsterMapper;
 using Microsoft.Extensions.Logging;
@@ -8,7 +7,7 @@ using Microsoft.Extensions.Options;
 
 namespace Atria.Feed.Ingestor.Networks.Evm.Clients.Factory;
 
-public class EvmClientFactory : IClientFactory<EvmClient>
+public class EvmClientFactory
 {
     public const string HttpClientName = "EvmRpcClient";
 

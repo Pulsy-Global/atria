@@ -1,6 +1,5 @@
 using Atria.Feed.Ingestor.Config.Options;
 using Atria.Feed.Ingestor.Interfaces;
-using Atria.Feed.Ingestor.Models;
 using Atria.Feed.Ingestor.Networks.Evm.Adapters;
 using Atria.Feed.Ingestor.Networks.Evm.Clients;
 using Atria.Feed.Ingestor.Networks.Evm.Clients.Factory;
@@ -36,7 +35,6 @@ public static class EvmServiceExtensions
             .AddHttpMessageHandler<ReorgHeaderHandler>();
 
         services.AddSingleton<EvmClientFactory>();
-        services.AddSingleton<IClientFactory<EvmClient>>(sp => sp.GetRequiredService<EvmClientFactory>());
         services.AddSingleton(sp => sp.GetRequiredService<EvmClientFactory>().CreateClient());
         services.AddSingleton<EvmRetryHandler>();
     }

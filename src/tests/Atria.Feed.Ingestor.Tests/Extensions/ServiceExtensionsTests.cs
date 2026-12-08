@@ -3,7 +3,6 @@ using Atria.Feed.Ingestor.Extensions;
 using Atria.Feed.Ingestor.Interfaces;
 using Atria.Feed.Ingestor.Models;
 using Atria.Feed.Ingestor.Networks.Evm.Clients;
-using Atria.Feed.Ingestor.Networks.Evm.Interfaces;
 using Atria.Feed.Ingestor.Services;
 using Atria.Feed.Ingestor.Services.RealtimePublisher;
 using Atria.Feed.Ingestor.Tests.Fakes;
@@ -27,7 +26,6 @@ public class ServiceExtensionsTests
         services.Should().Contain(sd => sd.ServiceType == typeof(IChainBlockSource));
         services.Should().Contain(sd => sd.ServiceType == typeof(IIngestorChainModule));
         services.Should().Contain(sd => sd.ServiceType == typeof(IHeadSignalSource));
-        services.Should().Contain(sd => sd.ServiceType == typeof(IClientFactory<EvmClient>));
         services.Should().Contain(
             sd => sd.ServiceType == typeof(IHostedService) && sd.ImplementationType == typeof(RealtimePublisher));
         services.Should().Contain(

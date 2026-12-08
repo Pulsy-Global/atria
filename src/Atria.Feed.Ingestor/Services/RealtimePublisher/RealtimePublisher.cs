@@ -117,7 +117,7 @@ public class RealtimePublisher : BackgroundService
 
     private async Task RunHeadSignalLoopAsync(IHeadSignalSource signalSource, CancellationToken ct)
     {
-        var inactivityTimeout = TimeSpan.FromSeconds(_ingestorOptions.WsInactivityTimeoutSec);
+        var inactivityTimeout = TimeSpan.FromSeconds(_ingestorOptions.HeadSignalInactivityTimeoutSec);
 
         while (!ct.IsCancellationRequested)
         {
@@ -127,15 +127,15 @@ public class RealtimePublisher : BackgroundService
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
-                _metrics.RecordWebSocketEvent("timeout");
+                _metrics.RecordHeadSignalEvent("timeout");
                 _logger.LogWarning("Head signal inactivity timeout for {Chain}, reconnecting...", _chainOptions.Id);
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
-                _metrics.RecordWebSocketEvent("error");
+                _metrics.RecordHeadSignalEvent("error");
                 _logger.LogWarning(ex, "Head signal disconnected for {Chain}, reconnecting...", _chainOptions.Id);
 
-                await Task.Delay(TimeSpan.FromSeconds(_ingestorOptions.WsReconnectDelaySec), ct);
+                await Task.Delay(TimeSpan.FromSeconds(_ingestorOptions.HeadSignalReconnectDelaySec), ct);
             }
         }
     }

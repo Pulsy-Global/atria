@@ -13,8 +13,12 @@ namespace Atria.Feed.Ingestor.Networks.Evm.Adapters;
 /// </summary>
 public sealed class EvmChainModule : IIngestorChainModule
 {
-    public static readonly IReadOnlyCollection<string> ModuleDataIds =
-        [EvmDataTypes.Transactions, EvmDataTypes.Logs, EvmDataTypes.Traces];
+    private static readonly IReadOnlyCollection<string> ModuleDataIds =
+        [
+            EvmDataTypes.Transactions,
+            EvmDataTypes.Logs,
+            EvmDataTypes.Traces
+        ];
 
     public string Family => EvmModuleDescriptor.FamilyKey;
 
