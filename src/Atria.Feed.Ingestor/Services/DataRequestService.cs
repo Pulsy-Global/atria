@@ -48,7 +48,7 @@ public class DataRequestService : BackgroundService
             queueGroup: "test-data-workers",
             ct: ct))
         {
-            if (msg.Data?.DataType == null || string.IsNullOrEmpty(msg.Data.BlockNumber))
+            if (msg.Data is null || string.IsNullOrEmpty(msg.Data.BlockNumber))
             {
                 continue;
             }
@@ -61,16 +61,24 @@ public class DataRequestService : BackgroundService
 
             try
             {
-                await HandleTestRequest(msg.ReplyTo, msg.Data.DataType, msg.Data.BlockNumber, ct);
+                await HandleTestRequest(msg.ReplyTo, msg.Data, ct);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to handle test request for {DataType} on block {Block}", msg.Data.DataType, msg.Data.BlockNumber);
+                _logger.LogError(ex, "Failed to handle test request for {DataType} on block {Block}", msg.Data.DatasetId ?? msg.Data.DataType.ToString(), msg.Data.BlockNumber);
             }
         }
     }
 
-    private bool TryResolveDataset(FeedDataType dataType, FetchedBlock block, out object? data)
+    /// <summary>
+    /// Resolves the requested dataset id (canonical string first, legacy
+    /// <see cref="FeedDataType"/> as the transition fallback) and looks it up
+    /// in the fetched block. The active family's vocabulary from
+    /// network-families.json decides: ids it does not declare answer
+    /// "unsupported".
+    /// TODO(platform): the enum fallback disappears with FeedDataType.
+    /// </summary>
+    private bool TryResolveDataset(FeedDataRequest request, FetchedBlock block, out object? data)
     {
         data = null;
 
@@ -78,7 +86,7 @@ public class DataRequestService : BackgroundService
 
         try
         {
-            dataTypeId = Blockchain.DataTypes.FromFeedDataType(dataType);
+            dataTypeId = Blockchain.DataTypes.Resolve(request.DatasetId, request.DataType);
         }
         catch (ArgumentException)
         {
@@ -93,30 +101,33 @@ public class DataRequestService : BackgroundService
         return block.Datasets.TryGetValue(dataTypeId, out data);
     }
 
-    private async Task HandleTestRequest(string replyTo, FeedDataType dataType, string blockNumber, CancellationToken ct)
+    private async Task HandleTestRequest(string replyTo, FeedDataRequest request, CancellationToken ct)
     {
         var chain = _chainOptions.Id;
+        var requested = request.DatasetId ?? request.DataType.ToString();
 
         try
         {
-            var targetBlock = BigInteger.Parse(blockNumber);
+            var targetBlock = BigInteger.Parse(request.BlockNumber);
 
+            // Live mode matches the previous plain GetByBlockNumberAsync path:
+            // test requests never needed reorg/cache-busting headers.
             var block = await _blockSource.FetchBlockAsync(targetBlock, BlockFetchMode.Live, ct);
 
-            if (TryResolveDataset(dataType, block, out var data))
+            if (TryResolveDataset(request, block, out var data))
             {
                 await SendResponseAsync(replyTo, data, null, ct);
             }
             else
             {
-                var errorMessage = $"Unsupported FeedDataType: {dataType}";
+                var errorMessage = $"Unsupported dataset: {requested}";
                 _logger.LogWarning(errorMessage);
                 await SendResponseAsync(replyTo, null, errorMessage, ct);
             }
         }
         catch (Exception ex)
         {
-            var errorMessage = $"Failed to handle test request for {dataType} on block {blockNumber} for {chain}: {ex.Message}";
+            var errorMessage = $"Failed to handle test request for {requested} on block {request.BlockNumber} for {chain}: {ex.Message}";
             _logger.LogError(ex, errorMessage);
             await SendResponseAsync(replyTo, null, errorMessage, ct);
         }

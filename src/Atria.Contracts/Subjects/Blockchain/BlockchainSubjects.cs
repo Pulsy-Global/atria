@@ -17,6 +17,17 @@ public static class Blockchain
             FeedDataType.Traces => Traces,
             _ => throw new ArgumentException($"Unknown data type: {dataType}")
         };
+
+        /// <summary>
+        /// Bridge for the feed-dataset transition: requests may carry the
+        /// canonical string id (new producers) or only the legacy
+        /// <see cref="FeedDataType"/> enum (old producers and replayed
+        /// messages). Returns the string vocabulary either way.
+        /// TODO(platform): remove together with FeedDataType once every
+        /// producer sends DatasetId (contract phase of the migration).
+        /// </summary>
+        public static string Resolve(string? datasetId, FeedDataType legacyType)
+            => string.IsNullOrWhiteSpace(datasetId) ? FromFeedDataType(legacyType) : datasetId;
     }
 
     public static class Subjects
@@ -27,23 +38,5 @@ public static class Blockchain
 
         public static string ChainHeadRequest(string chainId) => $"{BlockchainInternalPrefix}.{chainId}.head.req";
         public static string ReorgDetected(string chainId) => $"{BlockchainInternalPrefix}.{chainId}.reorg";
-
-        public static string ForType(string chain, FeedDataType dataType, string jsPrefix)
-        {
-            var typeStr = dataType switch
-            {
-                FeedDataType.Transactions => DataTypes.Transactions,
-                FeedDataType.Logs => DataTypes.Logs,
-                FeedDataType.Traces => DataTypes.Traces,
-                _ => throw new ArgumentException($"Unknown data type: {dataType}")
-            };
-
-            return ForType(chain, typeStr, jsPrefix);
-        }
-
-        public static string ForType(string chain, string dataType, string jsPrefix)
-        {
-            return $"{jsPrefix}.{BlockchainInternalPrefix}.{chain}.{dataType}";
-        }
     }
 }

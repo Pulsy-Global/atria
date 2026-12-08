@@ -21,7 +21,8 @@ public sealed record FilterErrorData(
 
 public sealed record FeedDataRequest(
     FeedDataType DataType,
-    string BlockNumber);
+    string BlockNumber,
+    string? DatasetId = null);
 
 public sealed record FeedDataResponse(
     bool Success,

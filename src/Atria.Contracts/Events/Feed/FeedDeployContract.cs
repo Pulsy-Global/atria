@@ -17,7 +17,8 @@ public record FeedDeployRequest(
     ulong? StartBlock = null,
     ErrorHandlingStrategy ErrorHandling = ErrorHandlingStrategy.StopOnError,
     string? EkvNamespace = null,
-    string? ResourceNamespace = null);
+    string? ResourceNamespace = null,
+    string? DatasetId = null);
 
 public sealed record FeedPauseRequest(
     string Id,

@@ -69,6 +69,7 @@ public sealed class FeedRuntimeService : BackgroundService
                         DeployId = request.DeployId,
                         ChainId = request.ChainId,
                         DataType = request.FeedDataType,
+                        DatasetId = request.DatasetId,
                         FilterLangKind = request.FilterLangKind,
                         FunctionLangKind = request.FunctionLangKind,
                         FilterCode = request.FilterCode,
