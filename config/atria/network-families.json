@@ -1,0 +1,8 @@
+{
+  "NetworkFamilies": {
+    "EVM": {
+      "DataTypes": ["transactions", "logs", "traces"],
+      "Disabled": false
+    }
+  }
+}

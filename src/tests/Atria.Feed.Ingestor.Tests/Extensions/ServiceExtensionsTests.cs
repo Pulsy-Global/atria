@@ -118,6 +118,24 @@ public class ServiceExtensionsTests
 
         options.NetworkFamily.Should().Be("EVM");
         options.NetworkOptions.Id.Should().Be("ethereum-mainnet");
+        options.FamilyOptions.DataTypes.Should().Equal("transactions", "logs", "traces");
+    }
+
+    [Theory]
+    [InlineData("ghost-family", "*not declared*")]
+    [InlineData("off-family", "*disabled*")]
+    [InlineData("empty-family", "*no data types*")]
+    public void ConfigureIngestorOptions_UndeclaredOrDisabledFamily_Throws(string family, string message)
+    {
+        var services = new ServiceCollection();
+        var configuration = BuildConfig("evm-group", family, "ethereum-mainnet");
+
+        services.ConfigureIngestorOptions(configuration);
+        var provider = services.BuildServiceProvider();
+
+        var act = () => provider.GetRequiredService<IOptions<IngestorNetworkOptions>>().Value;
+
+        act.Should().Throw<InvalidOperationException>().WithMessage(message);
     }
 
     private static IConfiguration BuildConfig(string groupName, string family, string networkId)
@@ -129,6 +147,12 @@ public class ServiceExtensionsTests
                 [$"Networks:{groupName}:Environments:0:Id"] = networkId,
                 [$"Networks:{groupName}:Environments:0:NodeRpcUrl"] = "http://localhost:8545",
                 [$"Networks:{groupName}:Environments:0:NodeWsUrl"] = "ws://localhost:8546",
+                ["NetworkFamilies:EVM:DataTypes:0"] = "transactions",
+                ["NetworkFamilies:EVM:DataTypes:1"] = "logs",
+                ["NetworkFamilies:EVM:DataTypes:2"] = "traces",
+                ["NetworkFamilies:off-family:DataTypes:0"] = "transactions",
+                ["NetworkFamilies:off-family:Disabled"] = "true",
+                ["NetworkFamilies:empty-family:Disabled"] = "false",
             })
             .Build();
 }

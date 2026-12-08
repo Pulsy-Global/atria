@@ -24,6 +24,7 @@ public static class ServiceExtensions
         {
             var ingestorOptions = ingestorSection.Get<IngestorOptions>();
             var networksConfig = configuration.Get<NetworksConfig>();
+            var familiesConfig = configuration.Get<NetworkFamiliesConfig>();
 
             if (ingestorOptions == null || networksConfig == null)
             {
@@ -34,6 +35,7 @@ public static class ServiceExtensions
 
             options.NetworkOptions = networkGroup.Environments.First(env => env.Id == ingestorOptions.NetworkId);
             options.NetworkFamily = networkGroup.NetworkFamily;
+            options.FamilyOptions = ResolveFamilyOptions(familiesConfig, networkGroup.NetworkFamily);
         });
     }
 
@@ -87,5 +89,37 @@ public static class ServiceExtensions
         }
 
         return networksConfig.GetNetworkGroupByEnvironmentId(networkId).NetworkFamily;
+    }
+
+    /// <summary>
+    /// Family behavior comes from network-families.json: an undeclared or
+    /// disabled family stops the process at startup, never silently ingests
+    /// an empty dataset vocabulary.
+    /// </summary>
+    private static NetworkFamilyOptions ResolveFamilyOptions(NetworkFamiliesConfig? familiesConfig, string familyKey)
+    {
+        if (familiesConfig == null)
+        {
+            throw new InvalidOperationException("Network families configuration is missing.");
+        }
+
+        var family = familiesConfig.GetFamily(familyKey);
+
+        if (family == null)
+        {
+            throw new InvalidOperationException($"Network family '{familyKey}' is not declared in network-families.json.");
+        }
+
+        if (family.Disabled)
+        {
+            throw new InvalidOperationException($"Network family '{familyKey}' is disabled.");
+        }
+
+        if (family.DataTypes.Count == 0)
+        {
+            throw new InvalidOperationException($"Network family '{familyKey}' declares no data types.");
+        }
+
+        return family;
     }
 }

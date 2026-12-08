@@ -267,6 +267,8 @@ public class CompositionGraphTests
                 [$"Networks:{groupName}:Environments:0:Id"] = networkId,
                 [$"Networks:{groupName}:Environments:0:NodeRpcUrl"] = "http://localhost:8545",
                 [$"Networks:{groupName}:Environments:0:NodeWsUrl"] = "ws://localhost:8546",
+                [$"NetworkFamilies:{family}:DataTypes:0"] = "blocks",
+                [$"NetworkFamilies:{family}:DataTypes:1"] = "accounts",
             })
             .Build();
 }

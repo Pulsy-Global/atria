@@ -7,4 +7,6 @@ public class IngestorNetworkOptions
     public NetworkOptions NetworkOptions { get; set; }
 
     public string NetworkFamily { get; set; }
+
+    public NetworkFamilyOptions FamilyOptions { get; set; }
 }

@@ -1,3 +1,5 @@
+using Atria.Common.Models.Options;
+using Atria.Feed.Ingestor.Config.Options;
 using Atria.Feed.Ingestor.Interfaces;
 using Atria.Feed.Ingestor.Models;
 using Atria.Feed.Ingestor.Networks.Evm.Adapters;
@@ -7,6 +9,7 @@ using Atria.Feed.Ingestor.Networks.Evm.Contracts.BlockWithTransactions;
 using Atria.Feed.Ingestor.Networks.Evm.Contracts.Common;
 using Atria.Feed.Ingestor.Networks.Evm.Contracts.DebugTrace;
 using FluentAssertions;
+using Microsoft.Extensions.Options;
 using System.Numerics;
 
 namespace Atria.Feed.Ingestor.Tests.Networks.Evm;
@@ -16,7 +19,7 @@ public class EvmChainModuleTests
     [Fact]
     public void DataIds_EvmTriple()
     {
-        var module = new EvmChainModule();
+        var module = new EvmChainModule(EvmFamilyOptions());
 
         module.DataIds.Should().BeEquivalentTo([EvmDataTypes.Transactions, EvmDataTypes.Logs, EvmDataTypes.Traces]);
     }
@@ -24,7 +27,7 @@ public class EvmChainModuleTests
     [Fact]
     public void ApplyReorgMetadata_StampsEveryEvmDataset()
     {
-        var module = new EvmChainModule();
+        var module = new EvmChainModule(EvmFamilyOptions());
         var transactions = new BlockWithTransactions(new Metadata { IsReorg = false }, null!);
         var logs = new BlockWithLogs(new Metadata { IsReorg = false }, null!);
         var traces = new DebugTraces(new Metadata { IsReorg = false }, null!);
@@ -48,7 +51,7 @@ public class EvmChainModuleTests
     [Fact]
     public void ApplyReorgMetadata_IgnoresUnknownDatasetPayloads()
     {
-        var module = new EvmChainModule();
+        var module = new EvmChainModule(EvmFamilyOptions());
 
         var block = new FetchedBlock(
             new BlockRef(BigInteger.One, "0xhash", "0xparent"),
@@ -65,6 +68,20 @@ public class EvmChainModuleTests
     [Fact]
     public void Family_MatchesDescriptorKey()
     {
-        new EvmChainModule().Family.Should().Be(EvmModuleDescriptor.FamilyKey);
+        new EvmChainModule(EvmFamilyOptions()).Family.Should().Be(EvmModuleDescriptor.FamilyKey);
     }
+
+    /// <summary>
+    /// The module vocabulary comes from network-families.json now; tests feed
+    /// it the canonical EVM triple the shipped config declares.
+    /// </summary>
+    private static IOptions<IngestorNetworkOptions> EvmFamilyOptions()
+        => Options.Create(
+            new IngestorNetworkOptions
+            {
+                FamilyOptions = new NetworkFamilyOptions
+                {
+                    DataTypes = [EvmDataTypes.Transactions, EvmDataTypes.Logs, EvmDataTypes.Traces],
+                },
+            });
 }

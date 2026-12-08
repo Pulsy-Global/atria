@@ -19,6 +19,7 @@ public class DataRequestService : BackgroundService
     private readonly ILogger<DataRequestService> _logger;
     private readonly IChainBlockSource _blockSource;
     private readonly NetworkOptions _chainOptions;
+    private readonly IReadOnlyList<string> _familyDataTypes;
     private readonly IServiceBus _serviceBus;
 
     public DataRequestService(
@@ -30,6 +31,7 @@ public class DataRequestService : BackgroundService
         _logger = logger;
         _blockSource = blockSource;
         _chainOptions = networksOptions.Value.NetworkOptions;
+        _familyDataTypes = networksOptions.Value.FamilyOptions.DataTypes;
         _serviceBus = serviceBus;
     }
 
@@ -37,32 +39,6 @@ public class DataRequestService : BackgroundService
     {
         var testRequestSubject = FeedSubjects.System.TestData(_chainOptions.Id);
         await TestRequestSubscriptionAsync(testRequestSubject, ct);
-    }
-
-    /// <summary>
-    /// Maps the wire <see cref="FeedDataType"/> onto the canonical dataset id
-    /// and looks it up in the fetched block. Dataset keys are produced by the
-    /// active network module, so ids it does not publish answer "unsupported".
-    /// TODO(platform): the enum vocabulary lives in Atria.Contracts and is
-    /// shared with Business/Runtime; the request contract switches to string
-    /// dataset ids when the platform does.
-    /// </summary>
-    private static bool TryResolveDataset(FeedDataType dataType, FetchedBlock block, out object? data)
-    {
-        data = null;
-
-        string dataTypeId;
-
-        try
-        {
-            dataTypeId = Blockchain.DataTypes.FromFeedDataType(dataType);
-        }
-        catch (ArgumentException)
-        {
-            return false;
-        }
-
-        return block.Datasets.TryGetValue(dataTypeId, out data);
     }
 
     private async Task TestRequestSubscriptionAsync(string subject, CancellationToken ct)
@@ -92,6 +68,29 @@ public class DataRequestService : BackgroundService
                 _logger.LogError(ex, "Failed to handle test request for {DataType} on block {Block}", msg.Data.DataType, msg.Data.BlockNumber);
             }
         }
+    }
+
+    private bool TryResolveDataset(FeedDataType dataType, FetchedBlock block, out object? data)
+    {
+        data = null;
+
+        string dataTypeId;
+
+        try
+        {
+            dataTypeId = Blockchain.DataTypes.FromFeedDataType(dataType);
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+
+        if (!_familyDataTypes.Contains(dataTypeId, StringComparer.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return block.Datasets.TryGetValue(dataTypeId, out data);
     }
 
     private async Task HandleTestRequest(string replyTo, FeedDataType dataType, string blockNumber, CancellationToken ct)

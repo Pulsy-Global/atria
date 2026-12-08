@@ -10,6 +10,21 @@ public static class NetworksConfigExtensions
         => networksConfiguration.GetNetworkGroupByEnvironmentId(networkId)
             .Environments.First(env => env.Id == networkId);
 
+    /// <summary>
+    /// Finds the family declaration matching <paramref name="familyKey"/>
+    /// (case-insensitive, so config casing never breaks resolution).
+    /// Returns null when the family is not declared.
+    /// </summary>
+    public static NetworkFamilyOptions? GetFamily(
+        this NetworkFamiliesConfig familiesConfiguration,
+        string familyKey)
+    {
+        var entry = familiesConfiguration.NetworkFamilies
+            .FirstOrDefault(kv => string.Equals(kv.Key, familyKey, StringComparison.OrdinalIgnoreCase));
+
+        return entry.Value;
+    }
+
     public static NetworkGroupOptions GetNetworkGroupByEnvironmentId(
         this NetworksConfig networksConfiguration,
         string networkId)
