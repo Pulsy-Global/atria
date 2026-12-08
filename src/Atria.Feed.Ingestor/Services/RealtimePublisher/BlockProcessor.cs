@@ -1,12 +1,12 @@
 using Atria.Common.Models.Options;
 using Atria.Feed.Ingestor.Config.Options;
-using Atria.Feed.Ingestor.Networks.Evm.Models;
+using Atria.Feed.Ingestor.Interfaces;
+using Atria.Feed.Ingestor.Models;
 using Atria.Pipeline.Options;
 using Atria.Pipeline.Stores;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System.Numerics;
-using BlockchainContracts = Atria.Contracts.Subjects.Blockchain.Blockchain;
 
 namespace Atria.Feed.Ingestor.Services.RealtimePublisher;
 
@@ -18,6 +18,7 @@ public class BlockProcessor
     private readonly NetworkOptions _chainOptions;
     private readonly IngestorOptions _ingestorOptions;
     private readonly BlockProviderOptions _blockProviderOptions;
+    private readonly IIngestorChainModule _chainModule;
 
     public BlockProcessor(
         ILogger<BlockProcessor> logger,
@@ -25,7 +26,8 @@ public class BlockProcessor
         IOptions<IngestorOptions> ingestorOptions,
         IOptions<BlockProviderOptions> blockProviderOptions,
         BlockKvStore blockStore,
-        ChainStateStore stateStore)
+        ChainStateStore stateStore,
+        IIngestorChainModule chainModule)
     {
         _logger = logger;
         _chainOptions = networksOptions.Value.NetworkOptions;
@@ -33,32 +35,28 @@ public class BlockProcessor
         _blockProviderOptions = blockProviderOptions.Value;
         _blockStore = blockStore;
         _stateStore = stateStore;
+        _chainModule = chainModule;
     }
 
     public async Task StoreBlockAsync(
-        BigInteger blockNumber,
-        BlockData blockData,
+        FetchedBlock block,
         bool isReorg,
         CancellationToken ct)
     {
-        blockData.Block.Metadata.IsReorg = isReorg;
-        blockData.Logs.Metadata.IsReorg = isReorg;
+        var blockNumber = block.Ref.Number;
 
-        if (blockData.Traces != null)
-        {
-            blockData.Traces.Metadata.IsReorg = isReorg;
-        }
+        _chainModule.ApplyReorgMetadata(block, isReorg);
 
         await CleanupOldBlocksAsync(blockNumber, ct);
 
-        await StoreBlockDataAsync(blockNumber, blockData, ct);
-        await _stateStore.PutBlockHashAsync(_chainOptions.Id, blockNumber, blockData.Block.Block.Hash, ct);
+        await StoreBlockDataAsync(block, ct);
+        await _stateStore.PutBlockHashAsync(_chainOptions.Id, blockNumber, block.Ref.Hash, ct);
         await _stateStore.UpdateHeadAsync(_chainOptions.Id, blockNumber, ct);
 
         _logger.LogDebug(
             "Stored block {BlockNumber} (hash: {Hash}, reorg: {IsReorg})",
             blockNumber,
-            blockData.Block.Block.Hash[..10],
+            block.Ref.Hash[..10],
             isReorg);
     }
 
@@ -94,32 +92,17 @@ public class BlockProcessor
         }
     }
 
-    private async Task StoreBlockDataAsync(BigInteger blockNumber, BlockData blockData, CancellationToken ct)
+    /// <summary>
+    /// Persists every opaque dataset under its canonical id: the module
+    /// declares which ids exist, the core only knows they are strings.
+    /// </summary>
+    private async Task StoreBlockDataAsync(FetchedBlock block, CancellationToken ct)
     {
         var chain = _chainOptions.Id;
 
-        await _blockStore.PutBlockAsync(
-            chain,
-            BlockchainContracts.DataTypes.Transactions,
-            blockNumber,
-            blockData.Block,
-            ct);
-
-        await _blockStore.PutBlockAsync(
-            chain,
-            BlockchainContracts.DataTypes.Logs,
-            blockNumber,
-            blockData.Logs,
-            ct);
-
-        if (blockData.Traces != null)
+        foreach (var (dataTypeId, payload) in block.Datasets)
         {
-            await _blockStore.PutBlockAsync(
-                chain,
-                BlockchainContracts.DataTypes.Traces,
-                blockNumber,
-                blockData.Traces,
-                ct);
+            await _blockStore.PutBlockAsync(chain, dataTypeId, block.Ref.Number, payload, ct);
         }
     }
 
