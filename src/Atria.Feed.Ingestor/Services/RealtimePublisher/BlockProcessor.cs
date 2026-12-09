@@ -92,10 +92,6 @@ public class BlockProcessor
         }
     }
 
-    /// <summary>
-    /// Persists every opaque dataset under its canonical id: the module
-    /// declares which ids exist, the core only knows they are strings.
-    /// </summary>
     private async Task StoreBlockDataAsync(FetchedBlock block, CancellationToken ct)
     {
         var chain = _chainOptions.Id;

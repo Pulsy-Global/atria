@@ -12,12 +12,6 @@ using Microsoft.Extensions.Options;
 
 namespace Atria.Feed.Ingestor.Networks.Evm.Composition;
 
-/// <summary>
-/// Registration of the EVM network module: RPC/WS clients and adapters to the
-/// generic ingestion contracts. The shared pipeline is registered by the
-/// composition (ServiceExtensions.AddNetworkModule). Everything EVM-specific
-/// lives here.
-/// </summary>
 public static class EvmServiceExtensions
 {
     public static void AddEvmModule(this IServiceCollection services)

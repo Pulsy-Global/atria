@@ -118,7 +118,7 @@ public class ServiceExtensionsTests
 
         options.NetworkFamily.Should().Be("EVM");
         options.NetworkOptions.Id.Should().Be("ethereum-mainnet");
-        options.FamilyOptions.DataTypes.Should().Equal("transactions", "logs", "traces");
+        options.Datasets.Select(dataset => dataset.Name).Should().Equal("transactions", "logs", "traces");
     }
 
     [Theory]
@@ -147,10 +147,20 @@ public class ServiceExtensionsTests
                 [$"Networks:{groupName}:Environments:0:Id"] = networkId,
                 [$"Networks:{groupName}:Environments:0:NodeRpcUrl"] = "http://localhost:8545",
                 [$"Networks:{groupName}:Environments:0:NodeWsUrl"] = "ws://localhost:8546",
-                ["NetworkFamilies:EVM:DataTypes:0"] = "transactions",
-                ["NetworkFamilies:EVM:DataTypes:1"] = "logs",
-                ["NetworkFamilies:EVM:DataTypes:2"] = "traces",
-                ["NetworkFamilies:off-family:DataTypes:0"] = "transactions",
+                ["NetworkFamilies:EVM:DataTypes:BlockWithTransactions:Id"] = "100",
+                ["NetworkFamilies:EVM:DataTypes:BlockWithTransactions:Name"] = "transactions",
+                ["NetworkFamilies:EVM:DataTypes:BlockWithTransactions:Label"] = "Blocks with Transactions",
+                ["NetworkFamilies:EVM:DataTypes:BlockWithTransactions:LegacyFeedTypeId"] = "0",
+                ["NetworkFamilies:EVM:DataTypes:BlockWithLogs:Id"] = "200",
+                ["NetworkFamilies:EVM:DataTypes:BlockWithLogs:Name"] = "logs",
+                ["NetworkFamilies:EVM:DataTypes:BlockWithLogs:Label"] = "Blocks with Logs",
+                ["NetworkFamilies:EVM:DataTypes:BlockWithLogs:LegacyFeedTypeId"] = "1",
+                ["NetworkFamilies:EVM:DataTypes:BlockWithTraces:Id"] = "300",
+                ["NetworkFamilies:EVM:DataTypes:BlockWithTraces:Name"] = "traces",
+                ["NetworkFamilies:EVM:DataTypes:BlockWithTraces:Label"] = "Blocks with Traces",
+                ["NetworkFamilies:EVM:DataTypes:BlockWithTraces:LegacyFeedTypeId"] = "2",
+                ["NetworkFamilies:off-family:DataTypes:BlockWithTransactions:Id"] = "400",
+                ["NetworkFamilies:off-family:DataTypes:BlockWithTransactions:Name"] = "legacy-blocks",
                 ["NetworkFamilies:off-family:Disabled"] = "true",
                 ["NetworkFamilies:empty-family:Disabled"] = "false",
             })

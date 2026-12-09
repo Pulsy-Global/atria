@@ -10,7 +10,7 @@ public class FeedRuntime
     public string ChainId { get; set; }
     public FilterLangKind FilterLangKind { get; set; }
     public FunctionLangKind FunctionLangKind { get; set; }
-    public FeedDataType DataType { get; set; }
+    public FeedDataType? DataType { get; set; }
     public string? DatasetId { get; set; }
     public string? FilterCode { get; set; }
     public string? FunctionCode { get; set; }

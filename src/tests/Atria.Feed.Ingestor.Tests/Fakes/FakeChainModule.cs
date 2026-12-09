@@ -7,11 +7,6 @@ using System.Numerics;
 
 namespace Atria.Feed.Ingestor.Tests.Fakes;
 
-/// <summary>
-/// A stand-in for a future non-EVM chain family module. Discovered purely by
-/// its attribute in a loaded assembly — proves that adding a new family
-/// requires no changes to shared Ingestor code.
-/// </summary>
 [IngestorModule(FamilyKey)]
 public sealed class FakeChainModuleDescriptor : IIngestorModuleDescriptor
 {
@@ -64,10 +59,6 @@ public sealed class FakeChainModule : IIngestorChainModule
     }
 }
 
-/// <summary>
-/// Implements the descriptor contract but is NOT marked [IngestorModule] —
-/// must not be discovered as a module.
-/// </summary>
 public sealed class UnattributedModuleDescriptor : IIngestorModuleDescriptor
 {
     public void Register(IServiceCollection services, IConfiguration configuration)
@@ -76,10 +67,6 @@ public sealed class UnattributedModuleDescriptor : IIngestorModuleDescriptor
     }
 }
 
-/// <summary>
-/// Marked [IngestorModule] but does NOT implement the interface —
-/// must not be discovered either.
-/// </summary>
 [IngestorModule("attribute-only")]
 public sealed class AttributeOnlyModule
 {

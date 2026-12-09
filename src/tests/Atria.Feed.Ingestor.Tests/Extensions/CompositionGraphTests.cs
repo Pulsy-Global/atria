@@ -18,11 +18,6 @@ using System.Reflection;
 
 namespace Atria.Feed.Ingestor.Tests.Extensions;
 
-/// <summary>
-/// DI-graph integrity: everything AddNetworkModule composes must actually
-/// resolve at runtime. Missing registrations otherwise only surface when the
-/// host starts, not at compile time or in descriptor-level assertions.
-/// </summary>
 public class CompositionGraphTests
 {
     // Supplied by the rest of Program.cs (AddMessaging, AddBlockProvider,
@@ -85,12 +80,6 @@ public class CompositionGraphTests
             .BeTrue("because the head-signal registration forwards to IEvmWebSocketClient");
     }
 
-    /// <summary>
-    /// The core promise: a chain family lives only under Networks/&lt;Family&gt;
-    /// and reaches the pipeline through the generic contracts. FakeChain is a
-    /// family the shared code has never heard of, yet the whole hosted graph
-    /// composes and resolves against it.
-    /// </summary>
     [Fact]
     public void AddNetworkModule_FakeGraph_EveryConstructorDependencyIsRegistered()
     {
@@ -161,11 +150,6 @@ public class CompositionGraphTests
         provider.GetRequiredService<ServiceStateManager>().Should().NotBeNull();
     }
 
-    /// <summary>
-    /// Absolute contract: no type of the shared pipeline may take a network
-    /// family type in its constructor — a new family must be addable by
-    /// writing Networks/&lt;Family&gt; only.
-    /// </summary>
     [Fact]
     public void CorePipelineTypes_HaveNoConstructorDependencyOnAnyNetworkFamily()
     {
@@ -194,12 +178,6 @@ public class CompositionGraphTests
             $"a new family is added; found: {string.Join(", ", offenders.Select(o => $"{o.Owner?.Name}.{o.Type.Name}"))}");
     }
 
-    /// <summary>
-    /// Import-level purity: constructor checks cannot see static calls, string
-    /// vocabulary or Mapster rules, so shared sources are additionally scanned
-    /// as text. A network family may be referenced only from its own folder
-    /// under Networks/ — adding a family must never edit core files.
-    /// </summary>
     [Fact]
     public void IngestorSources_OutsideNetworks_DoNotReferenceAnyFamilyVocabulary()
     {
@@ -329,8 +307,10 @@ public class CompositionGraphTests
                 [$"Networks:{groupName}:Environments:0:Id"] = networkId,
                 [$"Networks:{groupName}:Environments:0:NodeRpcUrl"] = "http://localhost:8545",
                 [$"Networks:{groupName}:Environments:0:NodeWsUrl"] = "ws://localhost:8546",
-                [$"NetworkFamilies:{family}:DataTypes:0"] = "blocks",
-                [$"NetworkFamilies:{family}:DataTypes:1"] = "accounts",
+                [$"NetworkFamilies:{family}:DataTypes:Blocks:Id"] = "100",
+                [$"NetworkFamilies:{family}:DataTypes:Blocks:Name"] = "blocks",
+                [$"NetworkFamilies:{family}:DataTypes:Accounts:Id"] = "200",
+                [$"NetworkFamilies:{family}:DataTypes:Accounts:Name"] = "accounts",
             })
             .Build();
 }

@@ -89,10 +89,6 @@ public sealed class IngestorMetricsRecorder
             new KeyValuePair<string, object?>("reorg", isReorg));
     }
 
-    /// <summary>
-    /// Counts head-signal lifecycle events (connecting/connected/disconnected/
-    /// timeout/error). The underlying counter keeps the "websocket" name.
-    /// </summary>
     public void RecordHeadSignalEvent(string eventName) => HeadSignalLifecycle.Add(
         1,
         new KeyValuePair<string, object?>("chain", _chain),

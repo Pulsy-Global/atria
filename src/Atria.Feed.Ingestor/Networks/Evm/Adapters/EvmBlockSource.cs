@@ -8,12 +8,6 @@ using System.Numerics;
 
 namespace Atria.Feed.Ingestor.Networks.Evm.Adapters;
 
-/// <summary>
-/// Maps the EVM dataset triple (transactions / logs / optional traces) onto
-/// the generic <see cref="FetchedBlock"/> representation consumed by the
-/// ingestion core. Reorg-scan fetches activate <see cref="ReorgContext"/> so
-/// the configured provider headers bypass caches for historical blocks.
-/// </summary>
 public sealed class EvmBlockSource : IChainBlockSource
 {
     private readonly EvmClient _client;

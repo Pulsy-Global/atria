@@ -18,16 +18,19 @@ public static class Blockchain
             _ => throw new ArgumentException($"Unknown data type: {dataType}")
         };
 
-        /// <summary>
-        /// Bridge for the feed-dataset transition: requests may carry the
-        /// canonical string id (new producers) or only the legacy
-        /// <see cref="FeedDataType"/> enum (old producers and replayed
-        /// messages). Returns the string vocabulary either way.
-        /// TODO(platform): remove together with FeedDataType once every
-        /// producer sends DatasetId (contract phase of the migration).
-        /// </summary>
-        public static string Resolve(string? datasetId, FeedDataType legacyType)
-            => string.IsNullOrWhiteSpace(datasetId) ? FromFeedDataType(legacyType) : datasetId;
+        // TODO(platform): remove with FeedDataType once every producer sends DatasetId.
+        public static string Resolve(string? datasetId, FeedDataType? legacyType)
+        {
+            if (!string.IsNullOrWhiteSpace(datasetId))
+            {
+                return datasetId;
+            }
+
+            return legacyType.HasValue
+                ? FromFeedDataType(legacyType.Value)
+                : throw new ArgumentException(
+                    "Request carries neither a dataset id nor a legacy data type.");
+        }
     }
 
     public static class Subjects

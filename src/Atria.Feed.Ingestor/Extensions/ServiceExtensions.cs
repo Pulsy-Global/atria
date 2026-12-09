@@ -1,3 +1,4 @@
+using Atria.Common.Datasets;
 using Atria.Common.Extensions;
 using Atria.Common.Helpers.Json;
 using Atria.Common.Models.Options;
@@ -9,6 +10,7 @@ using Atria.Feed.Ingestor.Services.RealtimePublisher;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Newtonsoft.Json;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Atria.Feed.Ingestor.Extensions;
 
@@ -35,17 +37,10 @@ public static class ServiceExtensions
 
             options.NetworkOptions = networkGroup.Environments.First(env => env.Id == ingestorOptions.NetworkId);
             options.NetworkFamily = networkGroup.NetworkFamily;
-            options.FamilyOptions = ResolveFamilyOptions(familiesConfig, networkGroup.NetworkFamily);
+            options.Datasets = ResolveDatasets(familiesConfig, networkGroup.NetworkFamily);
         });
     }
 
-    /// <summary>
-    /// Composes exactly one network module for the configured NetworkId.
-    /// Module descriptors are the types marked with <see cref="Attributes.IngestorModuleAttribute"/>,
-    /// so a new chain family = a module folder under Networks/ + a config entry;
-    /// nothing here changes. After the module registers itself, the shared
-    /// ingestion core pipeline is registered here.
-    /// </summary>
     public static void AddNetworkModule(this IServiceCollection services, IConfiguration configuration)
     {
         var family = ResolveNetworkFamily(configuration);
@@ -76,46 +71,92 @@ public static class ServiceExtensions
     private static string ResolveNetworkFamily(IConfiguration configuration)
     {
         var networkId = configuration.GetSection("Ingestor")["NetworkId"];
-
-        if (string.IsNullOrEmpty(networkId))
-        {
-            throw new InvalidOperationException("Ingestor:NetworkId is not configured.");
-        }
-
         var networksConfig = configuration.Get<NetworksConfig>();
 
-        if (networksConfig == null)
+        if (!IsValidNetwork(networkId, networksConfig, out var error))
         {
-            throw new InvalidOperationException("Networks configuration is missing.");
+            throw new InvalidOperationException(error);
         }
 
         return networksConfig.GetNetworkGroupByEnvironmentId(networkId).NetworkFamily;
     }
 
-    private static NetworkFamilyOptions ResolveFamilyOptions(NetworkFamiliesConfig? familiesConfig, string familyKey)
+    private static IReadOnlyList<NetworkDataset> ResolveDatasets(NetworkFamiliesConfig? familiesConfig, string familyKey)
     {
-        if (familiesConfig == null)
+        if (!IsValidFamily(familiesConfig, familyKey, out var family, out var error))
         {
-            throw new InvalidOperationException("Network families configuration is missing.");
+            throw new InvalidOperationException(error);
         }
 
-        var family = familiesConfig.GetFamily(familyKey);
+        var datasets = new List<NetworkDataset>();
+
+        foreach (var declaration in family.DataTypes)
+        {
+            var dataset = NetworkDatasetValidation.Validate(familyKey, declaration.Key, declaration.Value);
+
+            NetworkDatasetValidation.EnsureDistinct(datasets, dataset);
+            datasets.Add(dataset);
+        }
+
+        datasets.Sort(static (left, right) => left.Id.CompareTo(right.Id));
+
+        return datasets;
+    }
+
+    private static bool IsValidNetwork(
+        [NotNullWhen(true)] string? networkId,
+        [NotNullWhen(true)] NetworksConfig? networksConfig,
+        [NotNullWhen(false)] out string? error)
+    {
+        if (string.IsNullOrEmpty(networkId))
+        {
+            error = "Ingestor:NetworkId is not configured.";
+            return false;
+        }
+
+        if (networksConfig == null)
+        {
+            error = "Networks configuration is missing.";
+            return false;
+        }
+
+        error = null;
+        return true;
+    }
+
+    private static bool IsValidFamily(
+        NetworkFamiliesConfig? familiesConfig,
+        string familyKey,
+        [NotNullWhen(true)] out NetworkFamilyOptions? family,
+        [NotNullWhen(false)] out string? error)
+    {
+        family = familiesConfig?.GetFamily(familyKey);
+
+        if (familiesConfig == null)
+        {
+            error = "Network families configuration is missing.";
+            return false;
+        }
 
         if (family == null)
         {
-            throw new InvalidOperationException($"Network family '{familyKey}' is not declared in network-families.json.");
+            error = $"Network family '{familyKey}' is not declared in network-families.json.";
+            return false;
         }
 
         if (family.Disabled)
         {
-            throw new InvalidOperationException($"Network family '{familyKey}' is disabled.");
+            error = $"Network family '{familyKey}' is disabled.";
+            return false;
         }
 
         if (family.DataTypes is null || family.DataTypes.Count == 0)
         {
-            throw new InvalidOperationException($"Network family '{familyKey}' declares no data types.");
+            error = $"Network family '{familyKey}' declares no data types.";
+            return false;
         }
 
-        return family;
+        error = null;
+        return true;
     }
 }

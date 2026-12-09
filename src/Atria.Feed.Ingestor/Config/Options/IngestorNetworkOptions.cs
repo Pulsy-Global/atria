@@ -1,3 +1,4 @@
+using Atria.Common.Datasets;
 using Atria.Common.Models.Options;
 
 namespace Atria.Feed.Ingestor.Config.Options;
@@ -8,5 +9,5 @@ public class IngestorNetworkOptions
 
     public string NetworkFamily { get; set; }
 
-    public NetworkFamilyOptions FamilyOptions { get; set; }
+    public IReadOnlyList<NetworkDataset> Datasets { get; set; } = [];
 }

@@ -1,3 +1,4 @@
+using Atria.Common.Datasets;
 using Atria.Common.Exceptions;
 using Atria.Common.Extensions;
 using Atria.Common.Messaging.RequestReply;
@@ -10,6 +11,7 @@ using Atria.Core.Data.Entities.Enums;
 using MapsterMapper;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 
 namespace Atria.Core.Business.Managers;
@@ -17,19 +19,19 @@ namespace Atria.Core.Business.Managers;
 public class ConfigManager : BaseManager, IConfigManager
 {
     private readonly NetworksConfig _networksConfig;
-    private readonly NetworkFamiliesConfig _familiesConfig;
+    private readonly INetworkDatasetRegistry _datasets;
     private readonly IRequestClient _requestClient;
 
     public ConfigManager(
         ILogger<ConfigManager> logger,
         IMapper mapper,
         IOptions<NetworksConfig> networksConfig,
-        IOptions<NetworkFamiliesConfig> familiesConfig,
+        INetworkDatasetRegistry datasets,
         IRequestClient requestClient)
         : base(logger, mapper)
     {
         _networksConfig = networksConfig.Value;
-        _familiesConfig = familiesConfig.Value;
+        _datasets = datasets;
         _requestClient = requestClient;
     }
 
@@ -60,11 +62,9 @@ public class ConfigManager : BaseManager, IConfigManager
 
     public async Task<LatestBlockDto> GetLatestBlockAsync(string networkId)
     {
-        var networkConfig = FindNetworkById(networkId);
-
-        if (networkConfig == null)
+        if (!IsValidNetwork(networkId, out var error))
         {
-            throw new ItemNotFoundException($"Network with ID '{networkId}' not found");
+            throw new ItemNotFoundException(error);
         }
 
         var subject = Blockchain.Subjects.ChainHeadRequest(networkId);
@@ -74,17 +74,56 @@ public class ConfigManager : BaseManager, IConfigManager
             subject,
             request);
 
-        if (response is null || !response.Success || !response.BlockNumber.HasValue)
+        if (!IsValidHead(response, networkId, out var blockNumber, out error))
         {
-            throw new ItemNotFoundException(
-                $"Latest block for network '{networkId}' not found. Ensure ingestor is running.");
+            throw new ItemNotFoundException(error);
         }
 
         return new LatestBlockDto
         {
             NetworkId = networkId,
-            BlockNumber = new BigInteger(response.BlockNumber.Value),
+            BlockNumber = new BigInteger(blockNumber),
         };
+    }
+
+    private static bool IsValidHead(
+        ChainHeadResponse? response,
+        string networkId,
+        out ulong blockNumber,
+        [NotNullWhen(false)] out string? error)
+    {
+        if (response is null || !response.Success || !response.BlockNumber.HasValue)
+        {
+            blockNumber = 0;
+            error = $"Latest block for network '{networkId}' not found. Ensure ingestor is running.";
+            return false;
+        }
+
+        blockNumber = response.BlockNumber.Value;
+        error = null;
+        return true;
+    }
+
+    private static bool IsValidMember(NetworkDataset dataset, out AtriaDataType dataType)
+        => Enum.TryParse(dataset.Key, ignoreCase: true, out dataType)
+            && (int)dataType == dataset.Id;
+
+    // The traces dataset needs debug RPC, which a provider may not offer, so it
+    // stays out of the vocabulary of a network without it.
+    private static bool IsValidOffer(NetworkDataset dataset, bool debugRequestsEnabled)
+        => debugRequestsEnabled
+            || !string.Equals(dataset.Name, Blockchain.DataTypes.Traces, StringComparison.OrdinalIgnoreCase);
+
+    private bool IsValidNetwork(string networkId, [NotNullWhen(false)] out string? error)
+    {
+        if (FindNetworkById(networkId) is null)
+        {
+            error = $"Network with ID '{networkId}' not found";
+            return false;
+        }
+
+        error = null;
+        return true;
     }
 
     private NetworkOptions? FindNetworkById(string networkId)
@@ -108,18 +147,12 @@ public class ConfigManager : BaseManager, IConfigManager
         return null;
     }
 
-    /// <summary>
-    /// The UI dataset vocabulary comes from network-families.json: ids the
-    /// family declares, mapped onto their AtriaDataType members. An id with
-    /// no registered member is a vocabulary drift — warned and skipped, the
-    /// feed can never offer what the ingestor would not serve. "traces"
-    /// stays gated by DebugRequestsEnabled, as debug RPC is provider-bound.
-    /// </summary>
+    // TODO(platform): the member check disappears when datasets are strings end to end.
     private AtriaDataType[] GetAvailableDatasets(string networkFamily, bool debugRequestsEnabled)
     {
-        var family = _familiesConfig.GetFamily(networkFamily);
+        var declared = _datasets.GetFamilyDatasets(networkFamily);
 
-        if (family is null || family.Disabled || family.DataTypes is not { Count: > 0 })
+        if (declared.Count == 0)
         {
             Logger.LogWarning(
                 "Network family {Family} is not declared, disabled or declares no datasets in network-families.json; no datasets offered",
@@ -128,29 +161,29 @@ public class ConfigManager : BaseManager, IConfigManager
             return [];
         }
 
-        var datasets = new List<AtriaDataType>();
+        var available = new List<AtriaDataType>();
 
-        foreach (var datasetId in family.DataTypes)
+        foreach (var dataset in declared)
         {
-            if (!AtriaDataTypeExtensions.TryFromDatasetId(datasetId, out var dataType))
+            if (!IsValidMember(dataset, out var dataType))
             {
                 Logger.LogWarning(
-                    "Family {Family} declares dataset id {DatasetId} with no AtriaDataType member; skipped",
+                    "Family {Family} declares dataset {Dataset} with stored id {Id}, which has no matching AtriaDataType member; skipped",
                     networkFamily,
-                    datasetId);
+                    dataset.Key,
+                    dataset.Id);
 
                 continue;
             }
 
-            if (!debugRequestsEnabled
-                && string.Equals(datasetId, Blockchain.DataTypes.Traces, StringComparison.OrdinalIgnoreCase))
+            if (!IsValidOffer(dataset, debugRequestsEnabled))
             {
                 continue;
             }
 
-            datasets.Add(dataType);
+            available.Add(dataType);
         }
 
-        return datasets.ToArray();
+        return available.ToArray();
     }
 }

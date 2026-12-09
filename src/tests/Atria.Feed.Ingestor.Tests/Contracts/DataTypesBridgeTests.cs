@@ -4,11 +4,6 @@ using FluentAssertions;
 
 namespace Atria.Feed.Ingestor.Tests.Contracts;
 
-/// <summary>
-/// The transition bridge of the dataset migration: canonical string id wins,
-/// legacy enum only serves producers/messages that predate it. The enum path
-/// must keep mapping exactly onto the KV dataset keys.
-/// </summary>
 public class DataTypesBridgeTests
 {
     [Theory]

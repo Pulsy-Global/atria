@@ -99,11 +99,6 @@ public sealed class BlockKvStore
         }
     }
 
-    /// <summary>
-    /// Deletes every dataset key of a block. Dataset ids are supplied by the
-    /// producing network module: the store has no vocabulary of its own and
-    /// missing keys (e.g. optional traces) are ignored.
-    /// </summary>
     public async Task DeleteBlockAsync(
         string chainId,
         BigInteger blockNumber,

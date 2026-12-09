@@ -10,13 +10,6 @@ public static class NetworksConfigExtensions
         => networksConfiguration.GetNetworkGroupByEnvironmentId(networkId)
             .Environments.First(env => env.Id == networkId);
 
-    /// <summary>
-    /// Finds the family declaration matching <paramref name="familyKey"/>
-    /// (case-insensitive, so config casing never breaks resolution). Returns
-    /// null when the family — or the whole vocabulary — is not declared: a
-    /// host that never adopted families has no network-families.json, so its
-    /// bound config may be empty or absent entirely.
-    /// </summary>
     public static NetworkFamilyOptions? GetFamily(
         this NetworkFamiliesConfig? familiesConfiguration,
         string familyKey)

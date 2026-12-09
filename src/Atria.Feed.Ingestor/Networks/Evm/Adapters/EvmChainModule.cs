@@ -15,7 +15,7 @@ public sealed class EvmChainModule : IIngestorChainModule
 
     public EvmChainModule(IOptions<IngestorNetworkOptions> networksOptions)
     {
-        _dataIds = networksOptions.Value.FamilyOptions.DataTypes.AsReadOnly();
+        _dataIds = [.. networksOptions.Value.Datasets.Select(dataset => dataset.Name)];
     }
 
     public string Family => EvmModuleDescriptor.FamilyKey;

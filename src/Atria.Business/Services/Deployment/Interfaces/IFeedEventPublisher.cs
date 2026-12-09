@@ -6,7 +6,7 @@ namespace Atria.Business.Services.Deployment.Interfaces;
 
 public interface IFeedEventPublisher
 {
-    Task<TestResult> ExecuteFeedTestAsync(TestRequest request, FeedDataType dataType, CancellationToken ct = default);
+    Task<TestResult> ExecuteFeedTestAsync(TestRequest request, CancellationToken ct = default);
 
     Task PublishFeedDeployAsync(FeedDeployRequest request, CancellationToken ct = default);
 

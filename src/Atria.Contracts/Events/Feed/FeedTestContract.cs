@@ -20,7 +20,7 @@ public sealed record FilterErrorData(
     int? Column = 0);
 
 public sealed record FeedDataRequest(
-    FeedDataType DataType,
+    FeedDataType? DataType,
     string BlockNumber,
     string? DatasetId = null);
 

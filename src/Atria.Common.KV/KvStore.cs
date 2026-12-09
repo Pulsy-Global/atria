@@ -1,6 +1,7 @@
 using Atria.Common.KV.Interfaces;
 using Atria.Common.KV.Models;
 using Pulsy.EKV.Client.Namespaces;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 
 namespace Atria.Common.KV;
@@ -187,17 +188,38 @@ public class KvStore : IKvStore
         ArgumentException.ThrowIfNullOrEmpty(name);
         ArgumentException.ThrowIfNullOrEmpty(item);
 
+        if (!IsValidKey(name, item, out var error, out var parameter))
+        {
+            throw new ArgumentException(error, parameter);
+        }
+
+        return $"{BucketPrefix}{name}:{item}";
+    }
+
+    // ':' separates the bucket from the item, so neither part may contain it.
+    private static bool IsValidKey(
+        string name,
+        string item,
+        [NotNullWhen(false)] out string? error,
+        out string parameter)
+    {
         if (name.Contains(':'))
         {
-            throw new ArgumentException("Bucket name must not contain ':'", nameof(name));
+            parameter = nameof(name);
+            error = "Bucket name must not contain ':'";
+            return false;
         }
 
         if (item.Contains(':'))
         {
-            throw new ArgumentException("Item key must not contain ':'", nameof(item));
+            parameter = nameof(item);
+            error = "Item key must not contain ':'";
+            return false;
         }
 
-        return $"{BucketPrefix}{name}:{item}";
+        parameter = string.Empty;
+        error = null;
+        return true;
     }
 
     private static byte[] ToBytes(string value)

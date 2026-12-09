@@ -19,7 +19,7 @@ public class DataRequestService : BackgroundService
     private readonly ILogger<DataRequestService> _logger;
     private readonly IChainBlockSource _blockSource;
     private readonly NetworkOptions _chainOptions;
-    private readonly IReadOnlyList<string> _familyDataTypes;
+    private readonly IReadOnlyList<string> _familyDatasetNames;
     private readonly IServiceBus _serviceBus;
 
     public DataRequestService(
@@ -31,7 +31,7 @@ public class DataRequestService : BackgroundService
         _logger = logger;
         _blockSource = blockSource;
         _chainOptions = networksOptions.Value.NetworkOptions;
-        _familyDataTypes = networksOptions.Value.FamilyOptions.DataTypes;
+        _familyDatasetNames = [.. networksOptions.Value.Datasets.Select(dataset => dataset.Name)];
         _serviceBus = serviceBus;
     }
 
@@ -65,19 +65,12 @@ public class DataRequestService : BackgroundService
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to handle test request for {DataType} on block {Block}", msg.Data.DatasetId ?? msg.Data.DataType.ToString(), msg.Data.BlockNumber);
+                _logger.LogError(ex, "Failed to handle test request for {Dataset} on block {Block}", msg.Data.DatasetId ?? msg.Data.DataType?.ToString() ?? "unknown", msg.Data.BlockNumber);
             }
         }
     }
 
-    /// <summary>
-    /// Resolves the requested dataset id (canonical string first, legacy
-    /// <see cref="FeedDataType"/> as the transition fallback) and looks it up
-    /// in the fetched block. The active family's vocabulary from
-    /// network-families.json decides: ids it does not declare answer
-    /// "unsupported".
-    /// TODO(platform): the enum fallback disappears with FeedDataType.
-    /// </summary>
+    // TODO(platform): the enum fallback disappears with FeedDataType.
     private bool TryResolveDataset(FeedDataRequest request, FetchedBlock block, out object? data)
     {
         data = null;
@@ -93,7 +86,7 @@ public class DataRequestService : BackgroundService
             return false;
         }
 
-        if (!_familyDataTypes.Contains(dataTypeId, StringComparer.OrdinalIgnoreCase))
+        if (!_familyDatasetNames.Contains(dataTypeId, StringComparer.OrdinalIgnoreCase))
         {
             return false;
         }

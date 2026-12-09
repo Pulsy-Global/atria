@@ -1,4 +1,5 @@
-using Atria.Common.Models.Options;
+using Atria.Common.Datasets;
+using Atria.Contracts.Events.Feed.Enums;
 using Atria.Feed.Ingestor.Config.Options;
 using Atria.Feed.Ingestor.Interfaces;
 using Atria.Feed.Ingestor.Models;
@@ -71,17 +72,18 @@ public class EvmChainModuleTests
         new EvmChainModule(EvmFamilyOptions()).Family.Should().Be(EvmModuleDescriptor.FamilyKey);
     }
 
-    /// <summary>
-    /// The module vocabulary comes from network-families.json now; tests feed
-    /// it the canonical EVM triple the shipped config declares.
-    /// </summary>
     private static IOptions<IngestorNetworkOptions> EvmFamilyOptions()
         => Options.Create(
             new IngestorNetworkOptions
             {
-                FamilyOptions = new NetworkFamilyOptions
-                {
-                    DataTypes = [EvmDataTypes.Transactions, EvmDataTypes.Logs, EvmDataTypes.Traces],
-                },
+                Datasets =
+                [
+                    Dataset(EvmDataTypes.Transactions, 100, "BlockWithTransactions", FeedDataType.Transactions),
+                    Dataset(EvmDataTypes.Logs, 200, "BlockWithLogs", FeedDataType.Logs),
+                    Dataset(EvmDataTypes.Traces, 300, "BlockWithTraces", FeedDataType.Traces),
+                ],
             });
+
+    private static NetworkDataset Dataset(string name, int id, string key, FeedDataType legacyFeedType)
+        => new("EVM", key, id, name, key, legacyFeedType);
 }

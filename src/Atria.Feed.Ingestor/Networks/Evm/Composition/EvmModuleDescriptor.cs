@@ -5,10 +5,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Atria.Feed.Ingestor.Networks.Evm.Composition;
 
-/// <summary>
-/// Composition entry for the EVM family (ethereum, base, polygon, bsc,
-/// optimism, avalanche, arbitrum, ...).
-/// </summary>
 [IngestorModule(FamilyKey)]
 public sealed class EvmModuleDescriptor : IIngestorModuleDescriptor
 {

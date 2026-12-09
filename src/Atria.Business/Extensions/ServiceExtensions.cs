@@ -13,6 +13,7 @@ using Atria.Business.Services.Namespaces;
 using Atria.Business.Services.Namespaces.Interfaces;
 using Atria.Business.Services.Storage;
 using Atria.Business.Services.Storage.Interfaces;
+using Atria.Common.Datasets;
 using Atria.Common.Messaging.Extensions;
 using Atria.Common.Models.Options;
 using Microsoft.Extensions.Configuration;
@@ -41,6 +42,8 @@ public static class ServiceExtensions
         services.Configure<NetworksConfig>(configuration);
 
         services.Configure<NetworkFamiliesConfig>(configuration);
+
+        services.AddTransient<INetworkDatasetRegistry, NetworkDatasetRegistry>();
 
         var localStorageSection = configuration.GetSection(LocalStorageOptions.SectionName);
         var s3StorageSection = configuration.GetSection(S3StorageOptions.SectionName);
