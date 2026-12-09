@@ -85,21 +85,26 @@ export class FeedFormFacade {
     onNetworkChange(networkTitle: string): void {
         this._updateEnvironments(networkTitle);
 
-        if (this.environments.length > 0) {
-            const firstEnvironment = this.environments[0];
+        const environment = this._firstSupportedEnvironment();
+
+        if (environment) {
             this.feedForm.patchValue({
-                environment: firstEnvironment.id,
+                environment: environment.id,
             });
-            this.updateDataTypeOptionsForEnvironment(firstEnvironment.id);
+            this.updateDataTypeOptionsForEnvironment(environment.id!);
         } else {
             this.feedForm.patchValue({
                 environment: STRING_EMPTY,
+                dataset: null,
             });
-            this.dataTypeOptions = DATA_TYPE_CONFIG.getDataTypes();
+            this.dataTypeOptions = [];
         }
     }
 
-    updateDataTypeOptionsForEnvironment(environmentId: string): void {
+    updateDataTypeOptionsForEnvironment(
+        environmentId: string,
+        selectFirst = true
+    ): void {
         const selectedEnvironment = this.environments.find(
             (e) => e.id === environmentId
         );
@@ -113,11 +118,34 @@ export class FeedFormFacade {
             (opt) => opt.value === currentDataset
         );
 
-        if (!isCurrentDatasetAvailable && this.dataTypeOptions.length > 0) {
-            this.feedForm.patchValue({
-                dataset: this.dataTypeOptions[0].value,
-            });
+        if (isCurrentDatasetAvailable) {
+            return;
         }
+
+        if (!selectFirst && currentDataset) {
+            this.dataTypeOptions = [
+                ...this.dataTypeOptions,
+                {
+                    value: currentDataset,
+                    label: DATA_TYPE_CONFIG.getDataTypeLabel(currentDataset),
+                },
+            ];
+            return;
+        }
+
+        this.feedForm.patchValue({
+            dataset: this.dataTypeOptions[0]?.value ?? null,
+        });
+    }
+
+    isEnvironmentSupported(environment: Environment): boolean {
+        return DATA_TYPE_CONFIG.isSupported(environment.availableDatasets);
+    }
+
+    isNetworkSupported(network: Network): boolean {
+        return (network.environments ?? []).some((environment) =>
+            this.isEnvironmentSupported(environment)
+        );
     }
 
     onRegenerateName(): void {
@@ -240,7 +268,7 @@ export class FeedFormFacade {
     }
 
     initializeForm(feedData?: Feed | null): void {
-        this.dataTypeOptions = DATA_TYPE_CONFIG.getDataTypes();
+        this.dataTypeOptions = [];
         const initialBlockDelay = feedData?.blockDelay ?? 0;
         const initialBlockDelayMode =
             initialBlockDelay > 0 ? 'custom' : 'realtime';
@@ -258,7 +286,7 @@ export class FeedFormFacade {
                 [Validators.required],
             ],
             dataset: [
-                feedData?.dataType || 'BlockWithTransactions',
+                feedData?.dataType ?? null,
                 [Validators.required],
             ],
             errorHandlingStrategy: [
@@ -324,7 +352,10 @@ export class FeedFormFacade {
                     this.networks = networks;
 
                     if (!this.isEditMode() && networks.length > 0) {
-                        const firstNetwork = networks[0];
+                        const firstNetwork =
+                            networks.find((network) =>
+                                this.isNetworkSupported(network)
+                            ) ?? networks[0];
 
                         this.feedForm.patchValue(
                             {
@@ -335,8 +366,10 @@ export class FeedFormFacade {
 
                         this._updateEnvironments(firstNetwork.title);
 
-                        if (this.environments.length > 0) {
-                            const firstEnvironment = this.environments[0];
+                        const firstEnvironment =
+                            this._firstSupportedEnvironment();
+
+                        if (firstEnvironment) {
                             this.feedForm.patchValue(
                                 {
                                     environment: firstEnvironment.id,
@@ -344,8 +377,10 @@ export class FeedFormFacade {
                                 { emitEvent: false }
                             );
                             this.updateDataTypeOptionsForEnvironment(
-                                firstEnvironment.id
+                                firstEnvironment.id!
                             );
+                        } else {
+                            this.dataTypeOptions = [];
                         }
 
                         this._updateDeployFeedModel();
@@ -514,6 +549,14 @@ export class FeedFormFacade {
         this.environments = selectedNetwork?.environments || [];
     }
 
+    private _firstSupportedEnvironment(): Environment | null {
+        return (
+            this.environments.find((environment) =>
+                this.isEnvironmentSupported(environment)
+            ) ?? null
+        );
+    }
+
     private _setNetworkAndEnvironmentFromNetworkId(networkId: string): void {
         const network = this.networks.find((net) =>
             net.environments?.some((env) => env.id === networkId)
@@ -535,7 +578,7 @@ export class FeedFormFacade {
         this._updateEnvironments(network.title);
 
         if (environment) {
-            this.updateDataTypeOptionsForEnvironment(environment.id!);
+            this.updateDataTypeOptionsForEnvironment(environment.id!, false);
         }
     }
 

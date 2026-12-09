@@ -13,16 +13,20 @@ export const DATA_TYPE_CONFIG = {
         BlockWithTraces: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/30 dark:text-cyan-300',
     } as { [key: string]: string },
 
-    getDataTypes: (availableDatasets?: string[]): EnumOption[] => {
-        if (!availableDatasets || availableDatasets.length === 0) {
-            return DATA_TYPE_CONFIG.dataTypes;
-        }
-        return DATA_TYPE_CONFIG.dataTypes.filter(dt =>
-            availableDatasets.includes(dt.value as string)
-        );
-    },
+    getDataTypes: (availableDatasets?: string[]): EnumOption[] =>
+        (availableDatasets ?? [])
+            .filter(value => !!value)
+            .map(value => ({
+                value,
+                label: DATA_TYPE_CONFIG.getDataTypeLabel(value),
+            })),
 
-    getDataTypeLabel: (value: string): string => {
+    getAllDataTypes: (): EnumOption[] => DATA_TYPE_CONFIG.dataTypes,
+
+    isSupported: (availableDatasets?: string[]): boolean =>
+        !!availableDatasets && availableDatasets.length > 0,
+
+    getDataTypeLabel: (value?: string | null): string => {
         const option = DATA_TYPE_CONFIG.dataTypes.find(o => o.value === value);
         return option?.label || value || 'Unknown';
     },

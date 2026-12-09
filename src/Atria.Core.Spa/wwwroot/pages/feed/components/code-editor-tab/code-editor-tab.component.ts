@@ -37,12 +37,13 @@ export class CodeEditorTabComponent implements OnInit, OnChanges, OnDestroy {
     @Input() description: string = '';
     @Input() templates: Record<string, string> = {};
     @Input() initialCode: string = '';
-    @Input() dataType: string = 'BlockWithTransactions';
+    @Input() dataType?: string | null = null;
     @Input() readOnly: boolean = false;
 
     @Output() codeChanged = new EventEmitter<string>();
 
     private _unsubscribeAll: Subject<void> = new Subject<void>();
+    private _codeIsTouched = false;
 
     editorOptions = {
         theme: 'vs-dark',
@@ -80,15 +81,14 @@ export class CodeEditorTabComponent implements OnInit, OnChanges, OnDestroy {
                 }
             });
 
+        this._codeIsTouched = !!this.initialCode;
+
         if (this.initialCode) {
             this.code = this.initialCode;
         } else if (this.readOnly) {
             this.code = '';
         } else {
-            this.code =
-                this.templates[this.dataType] ||
-                this.templates['BlockWithTransactions'] ||
-                '';
+            this.code = this._templateForDataType();
 
             if (this.code) {
                 queueMicrotask(() => this.codeChanged.emit(this.code));
@@ -107,8 +107,13 @@ export class CodeEditorTabComponent implements OnInit, OnChanges, OnDestroy {
         if (changes['initialCode'] && !changes['initialCode'].firstChange) {
             const newCode = changes['initialCode'].currentValue;
             if (newCode && newCode !== this.code) {
+                this._codeIsTouched = true;
                 this.code = newCode;
             }
+        }
+
+        if (changes['dataType'] && !changes['dataType'].firstChange) {
+            this._reloadTemplateIfUntouched();
         }
     }
 
@@ -124,7 +129,27 @@ export class CodeEditorTabComponent implements OnInit, OnChanges, OnDestroy {
         return 'light';
     }
 
+    private _templateForDataType(): string {
+        return this.dataType ? this.templates[this.dataType] || '' : '';
+    }
+
+    private _reloadTemplateIfUntouched(): void {
+        if (this.readOnly || this._codeIsTouched) {
+            return;
+        }
+
+        const template = this._templateForDataType();
+
+        if (template === this.code) {
+            return;
+        }
+
+        this.code = template;
+        this.codeChanged.emit(template);
+    }
+
     onCodeChange(code: string): void {
+        this._codeIsTouched = true;
         this.code = code;
         if (!this.readOnly) {
             this.codeChanged.emit(code);

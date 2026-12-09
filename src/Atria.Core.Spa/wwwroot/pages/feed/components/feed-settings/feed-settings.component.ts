@@ -19,6 +19,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { EnumOption } from 'shared/modals/filter/filter-modal.types';
 import { Environment, Network, Tag } from '../../../../api/api.client';
 import { TagSelectorComponent } from '../../../../shared/components/tag-selector/tag-selector.component';
+import { DATA_TYPE_CONFIG } from '../../../../shared/config/data-type.config';
 import {
     FeedSourcePickerModalComponent,
     FeedSourcePickerModalData,
@@ -162,10 +163,9 @@ export class FeedSettingsComponent {
 
     getSelectedDatasetLabel(): string {
         const datasetValue = this.feedForm.get('dataset')?.value;
-        const option = this.dataTypeOptions.find(
-            (item) => item.value === datasetValue
-        );
-        return option?.label || 'Dataset';
+        return datasetValue
+            ? DATA_TYPE_CONFIG.getDataTypeLabel(datasetValue)
+            : 'Dataset';
     }
 
     getStreamStartSummary(): string {

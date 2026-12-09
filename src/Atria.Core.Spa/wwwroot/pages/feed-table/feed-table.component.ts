@@ -468,7 +468,7 @@ export class FeedTableComponent implements OnInit, OnDestroy {
             case 'status':
                 return STATUS_CONFIG.getStatuses();
             case 'dataType':
-                return DATA_TYPE_CONFIG.getDataTypes();
+                return DATA_TYPE_CONFIG.getAllDataTypes();
             case 'networkId':
                 return this._getNetworkOptions();
             default:
