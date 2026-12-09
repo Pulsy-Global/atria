@@ -12,7 +12,7 @@ public interface INetworkDatasetRegistry
 
     NetworkDataset? ResolveById(int id);
 
-    NetworkDataset? ResolveByName(string name);
+    NetworkDataset? ResolveByName(string familyKey, string name);
 
     NetworkDataset RequireById(int id);
 

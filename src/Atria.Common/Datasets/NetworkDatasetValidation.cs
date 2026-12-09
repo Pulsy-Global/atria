@@ -112,11 +112,13 @@ public static class NetworkDatasetValidation
             return false;
         }
 
-        if (string.Equals(declared.Name, candidate.Name, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(declared.FamilyKey, candidate.FamilyKey, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(declared.Name, candidate.Name, StringComparison.OrdinalIgnoreCase))
         {
             error =
-                $"Dataset id '{candidate.Name}' is declared by network families " +
-                $"'{declared.FamilyKey}' and '{candidate.FamilyKey}'.";
+                $"Network family '{candidate.FamilyKey}' declares the dataset name '{candidate.Name}' " +
+                $"for both '{declared.Key}' and '{candidate.Key}'. Names are unique within a family; a " +
+                "dataset name is the KV key prefix inside a per-network bucket, so families may share it.";
             return false;
         }
 

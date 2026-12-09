@@ -8,7 +8,6 @@ public sealed class NetworkDatasetRegistry : INetworkDatasetRegistry
 {
     private readonly Dictionary<string, NetworkDataset[]> _byFamily = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, NetworkDataset> _byKey = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, NetworkDataset> _byName = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<int, NetworkDataset> _byId = [];
     private readonly HashSet<string> _disabledFamilies = new(StringComparer.OrdinalIgnoreCase);
 
@@ -49,7 +48,6 @@ public sealed class NetworkDatasetRegistry : INetworkDatasetRegistry
         foreach (var dataset in declared)
         {
             _byKey.Add(dataset.Key, dataset);
-            _byName.Add(dataset.Name, dataset);
             _byId.Add(dataset.Id, dataset);
         }
     }
@@ -67,8 +65,10 @@ public sealed class NetworkDatasetRegistry : INetworkDatasetRegistry
     public NetworkDataset? ResolveById(int id)
         => _byId.TryGetValue(id, out var dataset) ? dataset : null;
 
-    public NetworkDataset? ResolveByName(string name)
-        => _byName.TryGetValue(name, out var dataset) ? dataset : null;
+    public NetworkDataset? ResolveByName(string familyKey, string name)
+        => _byFamily.TryGetValue(familyKey, out var datasets)
+            ? Array.Find(datasets, d => string.Equals(d.Name, name, StringComparison.OrdinalIgnoreCase))
+            : null;
 
     public NetworkDataset RequireByKey(string key)
         => ResolveByKey(key) ?? throw new InvalidOperationException(UndeclaredKey(key));
