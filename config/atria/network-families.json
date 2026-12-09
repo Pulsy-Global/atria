@@ -18,7 +18,8 @@
           "Id": 300,
           "Name": "traces",
           "Label": "Blocks with Traces",
-          "LegacyFeedTypeId": 2
+          "LegacyFeedTypeId": 2,
+          "RequiresDebug": true
         }
       },
       "Disabled": false

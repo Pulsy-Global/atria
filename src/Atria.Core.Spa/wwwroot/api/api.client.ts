@@ -2697,7 +2697,7 @@ export class CreateFeed implements ICreateFeed {
     version!: string;
     description?: string | undefined;
     networkId!: string;
-    dataType?: AtriaDataType;
+    dataType?: string;
     startBlock?: number | undefined;
     endBlock?: number | undefined;
     errorHandling!: ErrorHandlingStrategy;
@@ -2781,7 +2781,7 @@ export interface ICreateFeed {
     version: string;
     description?: string | undefined;
     networkId: string;
-    dataType?: AtriaDataType;
+    dataType?: string;
     startBlock?: number | undefined;
     endBlock?: number | undefined;
     errorHandling: ErrorHandlingStrategy;
@@ -2904,7 +2904,7 @@ export class Feed implements IFeed {
     status?: FeedStatus;
     errorInfo?: FeedErrorInfo;
     networkId?: string | undefined;
-    dataType?: AtriaDataType;
+    dataType?: string;
     startBlock?: string | undefined;
     endBlock?: string | undefined;
     errorHandling?: ErrorHandlingStrategy;
@@ -3003,7 +3003,7 @@ export interface IFeed {
     status?: FeedStatus;
     errorInfo?: FeedErrorInfo;
     networkId?: string | undefined;
-    dataType?: AtriaDataType;
+    dataType?: string;
     startBlock?: string | undefined;
     endBlock?: string | undefined;
     errorHandling?: ErrorHandlingStrategy;
@@ -3114,7 +3114,7 @@ export interface IResult {
 
 export class TestRequest implements ITestRequest {
     blockchainId!: string;
-    dataType!: AtriaDataType;
+    dataType!: string;
     blockNumber!: string;
     filterCode?: string | undefined;
     functionCode?: string | undefined;
@@ -3172,7 +3172,7 @@ export class TestRequest implements ITestRequest {
 
 export interface ITestRequest {
     blockchainId: string;
-    dataType: AtriaDataType;
+    dataType: string;
     blockNumber: string;
     filterCode?: string | undefined;
     functionCode?: string | undefined;
@@ -3233,7 +3233,7 @@ export class UpdateFeed implements IUpdateFeed {
     version!: string;
     description?: string | undefined;
     networkId!: string;
-    dataType?: AtriaDataType;
+    dataType?: string;
     startBlock?: number | undefined;
     endBlock?: number | undefined;
     errorHandling!: ErrorHandlingStrategy;
@@ -3317,7 +3317,7 @@ export interface IUpdateFeed {
     version: string;
     description?: string | undefined;
     networkId: string;
-    dataType?: AtriaDataType;
+    dataType?: string;
     startBlock?: number | undefined;
     endBlock?: number | undefined;
     errorHandling: ErrorHandlingStrategy;
@@ -3651,7 +3651,7 @@ export interface IBucketList {
 export class Environment implements IEnvironment {
     id?: string | undefined;
     title?: string | undefined;
-    availableDatasets?: AtriaDataType[] | undefined;
+    availableDatasets?: string[] | undefined;
 
     constructor(data?: IEnvironment) {
         if (data) {
@@ -3697,7 +3697,7 @@ export class Environment implements IEnvironment {
 export interface IEnvironment {
     id?: string | undefined;
     title?: string | undefined;
-    availableDatasets?: AtriaDataType[] | undefined;
+    availableDatasets?: string[] | undefined;
 }
 
 export class LatestBlock implements ILatestBlock {
@@ -4200,12 +4200,6 @@ export interface IUpdateTag {
     name: string;
     description?: string | undefined;
     color: string;
-}
-
-export enum AtriaDataType {
-    BlockWithTransactions = "BlockWithTransactions",
-    BlockWithLogs = "BlockWithLogs",
-    BlockWithTraces = "BlockWithTraces",
 }
 
 export enum DeployStatus {

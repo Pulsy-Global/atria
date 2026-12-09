@@ -1,3 +1,4 @@
+using Atria.Common.Datasets;
 using Atria.Common.Web.Models.Abstractions;
 using Atria.Common.Web.OData.Attributes;
 using Atria.Core.Data.Entities.Enums;
@@ -21,7 +22,11 @@ public class FeedDto : IODataDto
 
     public string NetworkId { get; set; }
 
-    public AtriaDataType DataType { get; set; }
+    [ODataDatasetFilter(nameof(DataTypeId))]
+    public string DataType { get; set; }
+
+    [JsonIgnore]
+    public int DataTypeId { get; set; }
 
     [JsonIgnore]
     public ulong? StartBlockNumeric { get; set; }

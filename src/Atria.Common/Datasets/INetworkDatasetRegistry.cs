@@ -8,9 +8,15 @@ public interface INetworkDatasetRegistry
 
     NetworkDataset? ResolveByKey(string key);
 
+    NetworkDataset RequireByKey(string key);
+
     NetworkDataset? ResolveById(int id);
 
     NetworkDataset? ResolveByName(string name);
 
     NetworkDataset RequireById(int id);
+
+    string KeyOf(int id);
+
+    int IdOf(string? key);
 }

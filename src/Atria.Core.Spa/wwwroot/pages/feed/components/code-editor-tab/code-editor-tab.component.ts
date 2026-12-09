@@ -17,7 +17,6 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { FuseConfigService } from 'fuse/services/config';
 import { MonacoEditorModule } from 'ngx-monaco-editor-v2';
 import { Subject, takeUntil } from 'rxjs';
-import { AtriaDataType } from '../../../../api/api.client';
 
 @Component({
     selector: 'code-editor-tab',
@@ -36,9 +35,9 @@ import { AtriaDataType } from '../../../../api/api.client';
 export class CodeEditorTabComponent implements OnInit, OnChanges, OnDestroy {
     @Input() title: string = '';
     @Input() description: string = '';
-    @Input() templates: Record<AtriaDataType, string> = {} as Record<AtriaDataType, string>;
+    @Input() templates: Record<string, string> = {};
     @Input() initialCode: string = '';
-    @Input() dataType: AtriaDataType = AtriaDataType.BlockWithTransactions;
+    @Input() dataType: string = 'BlockWithTransactions';
     @Input() readOnly: boolean = false;
 
     @Output() codeChanged = new EventEmitter<string>();
@@ -88,7 +87,7 @@ export class CodeEditorTabComponent implements OnInit, OnChanges, OnDestroy {
         } else {
             this.code =
                 this.templates[this.dataType] ||
-                this.templates[AtriaDataType.BlockWithTransactions] ||
+                this.templates['BlockWithTransactions'] ||
                 '';
 
             if (this.code) {

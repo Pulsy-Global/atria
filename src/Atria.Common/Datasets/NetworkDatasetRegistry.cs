@@ -1,3 +1,4 @@
+using Atria.Common.Exceptions;
 using Atria.Common.Models.Options;
 using Microsoft.Extensions.Options;
 
@@ -69,7 +70,20 @@ public sealed class NetworkDatasetRegistry : INetworkDatasetRegistry
     public NetworkDataset? ResolveByName(string name)
         => _byName.TryGetValue(name, out var dataset) ? dataset : null;
 
+    public NetworkDataset RequireByKey(string key)
+        => ResolveByKey(key) ?? throw new InvalidOperationException(UndeclaredKey(key));
+
     public NetworkDataset RequireById(int id)
         => ResolveById(id) ?? throw new InvalidOperationException(
             $"Dataset id {id} is not declared by any network family in network-families.json.");
+
+    public string KeyOf(int id)
+        => ResolveById(id)?.Key ?? id.ToString();
+
+    public int IdOf(string? key)
+        => (key is { Length: > 0 } ? ResolveByKey(key) : null)?.Id
+            ?? throw new ValidationException(UndeclaredKey(key));
+
+    private static string UndeclaredKey(string? key)
+        => $"Dataset '{key}' is not declared by any network family in network-families.json.";
 }

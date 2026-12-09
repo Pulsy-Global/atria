@@ -8,5 +8,7 @@ public class NetworkDatasetOptions
 
     public string Label { get; set; }
 
+    public bool RequiresDebug { get; set; }
+
     public int? LegacyFeedTypeId { get; set; }
 }

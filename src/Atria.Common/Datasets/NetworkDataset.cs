@@ -8,4 +8,5 @@ public sealed record NetworkDataset(
     int Id,
     string Name,
     string Label,
+    bool RequiresDebug,
     FeedDataType? LegacyFeedType);

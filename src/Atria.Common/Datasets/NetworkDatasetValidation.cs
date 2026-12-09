@@ -92,6 +92,7 @@ public static class NetworkDatasetValidation
             options.Id,
             name,
             options.Label?.Trim() ?? string.Empty,
+            options.RequiresDebug,
             legacyFeedType);
 
         error = null;

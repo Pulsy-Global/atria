@@ -7,4 +7,6 @@ public interface IConfigManager : IBaseManager
     NetworksDto GetNetworks();
 
     Task<LatestBlockDto> GetLatestBlockAsync(string networkId);
+
+    void ValidateDatasetForNetwork(string networkId, string? key);
 }

@@ -86,13 +86,17 @@ public class BusinessMapping : IRegister
     {
         config.NewConfig<CreateFeedDto, Feed>()
             .Map(dest => dest.Hash, src => src.Name)
-            .Ignore(dest => dest.FeedTags);
+            .Ignore(dest => dest.FeedTags)
+            .Ignore(dest => dest.DataType);
 
         config.NewConfig<UpdateFeedDto, Feed>()
             .Map(dest => dest.Hash, src => src.Name)
-            .Ignore(dest => dest.FeedTags);
+            .Ignore(dest => dest.FeedTags)
+            .Ignore(dest => dest.DataType);
 
         config.NewConfig<Feed, FeedDto>()
+            .Map(dest => dest.DataTypeId, src => src.DataType)
+            .Ignore(dest => dest.DataType)
             .Map(dest => dest.StartBlockNumeric, src => src.StartBlock)
             .Map(dest => dest.StartBlock, src => src.StartBlock.HasValue
                 ? src.StartBlock.Value.ToString()
@@ -112,6 +116,7 @@ public class BusinessMapping : IRegister
                 : null);
 
         config.NewConfig<FeedDto, Feed>()
+            .Map(dest => dest.DataType, src => src.DataTypeId)
             .Map(dest => dest.StartBlock, src => src.StartBlockNumeric)
             .Map(dest => dest.EndBlock, src => src.EndBlockNumeric)
             .Map(dest => dest.Hash, src => src.Name)

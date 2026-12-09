@@ -84,6 +84,11 @@ public class EvmChainModuleTests
                 ],
             });
 
-    private static NetworkDataset Dataset(string name, int id, string key, FeedDataType legacyFeedType)
-        => new("EVM", key, id, name, key, legacyFeedType);
+    private static NetworkDataset Dataset(
+        string name,
+        int id,
+        string key,
+        FeedDataType legacyFeedType,
+        bool requiresDebug = false)
+        => new("EVM", key, id, name, key, requiresDebug, legacyFeedType);
 }

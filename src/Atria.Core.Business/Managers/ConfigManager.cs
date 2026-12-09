@@ -7,7 +7,6 @@ using Atria.Contracts.Events.Blockchain;
 using Atria.Contracts.Subjects.Blockchain;
 using Atria.Core.Business.Managers.Interfaces;
 using Atria.Core.Business.Models.Dto.Network;
-using Atria.Core.Data.Entities.Enums;
 using MapsterMapper;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -86,6 +85,24 @@ public class ConfigManager : BaseManager, IConfigManager
         };
     }
 
+    public void ValidateDatasetForNetwork(string networkId, string? key)
+    {
+        if (!TryFindEnvironment(networkId, out var group, out var environment))
+        {
+            throw new ValidationException($"Network with ID '{networkId}' not found");
+        }
+
+        var available = GetAvailableDatasets(group.NetworkFamily, environment.DebugRequestsEnabled);
+
+        if (string.IsNullOrWhiteSpace(key)
+            || !available.Contains(key, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new ValidationException(
+                $"Dataset '{key}' is not available for network '{networkId}'. " +
+                $"Available: {string.Join(", ", available)}.");
+        }
+    }
+
     private static bool IsValidHead(
         ChainHeadResponse? response,
         string networkId,
@@ -104,19 +121,12 @@ public class ConfigManager : BaseManager, IConfigManager
         return true;
     }
 
-    private static bool IsValidMember(NetworkDataset dataset, out AtriaDataType dataType)
-        => Enum.TryParse(dataset.Key, ignoreCase: true, out dataType)
-            && (int)dataType == dataset.Id;
-
-    // The traces dataset needs debug RPC, which a provider may not offer, so it
-    // stays out of the vocabulary of a network without it.
     private static bool IsValidOffer(NetworkDataset dataset, bool debugRequestsEnabled)
-        => debugRequestsEnabled
-            || !string.Equals(dataset.Name, Blockchain.DataTypes.Traces, StringComparison.OrdinalIgnoreCase);
+        => debugRequestsEnabled || !dataset.RequiresDebug;
 
     private bool IsValidNetwork(string networkId, [NotNullWhen(false)] out string? error)
     {
-        if (FindNetworkById(networkId) is null)
+        if (!TryFindEnvironment(networkId, out _, out _))
         {
             error = $"Network with ID '{networkId}' not found";
             return false;
@@ -126,29 +136,35 @@ public class ConfigManager : BaseManager, IConfigManager
         return true;
     }
 
-    private NetworkOptions? FindNetworkById(string networkId)
+    private bool TryFindEnvironment(
+        string networkId,
+        [NotNullWhen(true)] out NetworkGroupOptions? group,
+        [NotNullWhen(true)] out NetworkOptions? environment)
     {
-        foreach (var group in _networksConfig.Networks.Values)
+        foreach (var candidate in _networksConfig.Networks.Values)
         {
-            if (group.Disabled)
+            if (candidate.Disabled)
             {
                 continue;
             }
 
-            var network = group.Environments
+            var network = candidate.Environments
                 .FirstOrDefault(e => e.Id == networkId && !e.Disabled);
 
             if (network != null)
             {
-                return network;
+                group = candidate;
+                environment = network;
+                return true;
             }
         }
 
-        return null;
+        group = null;
+        environment = null;
+        return false;
     }
 
-    // TODO(platform): the member check disappears when datasets are strings end to end.
-    private AtriaDataType[] GetAvailableDatasets(string networkFamily, bool debugRequestsEnabled)
+    private string[] GetAvailableDatasets(string networkFamily, bool debugRequestsEnabled)
     {
         var declared = _datasets.GetFamilyDatasets(networkFamily);
 
@@ -161,29 +177,9 @@ public class ConfigManager : BaseManager, IConfigManager
             return [];
         }
 
-        var available = new List<AtriaDataType>();
-
-        foreach (var dataset in declared)
-        {
-            if (!IsValidMember(dataset, out var dataType))
-            {
-                Logger.LogWarning(
-                    "Family {Family} declares dataset {Dataset} with stored id {Id}, which has no matching AtriaDataType member; skipped",
-                    networkFamily,
-                    dataset.Key,
-                    dataset.Id);
-
-                continue;
-            }
-
-            if (!IsValidOffer(dataset, debugRequestsEnabled))
-            {
-                continue;
-            }
-
-            available.Add(dataType);
-        }
-
-        return available.ToArray();
+        return declared
+            .Where(dataset => IsValidOffer(dataset, debugRequestsEnabled))
+            .Select(static dataset => dataset.Key)
+            .ToArray();
     }
 }

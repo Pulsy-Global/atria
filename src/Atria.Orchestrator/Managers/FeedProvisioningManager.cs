@@ -1,4 +1,5 @@
 using Atria.Business.Services.DataServices.Interfaces;
+using Atria.Common.Datasets;
 using Atria.Core.Data.Entities.Feeds;
 using Atria.Orchestrator.Models.Business;
 using Atria.Orchestrator.Models.Dto.Feed;
@@ -14,24 +15,28 @@ public class FeedProvisioningManager : BaseManager, IFeedProvisioningManager
     private readonly ILogger<FeedProvisioningManager> _logger;
     private readonly IFeedDataService _feedDataService;
     private readonly IOutputDataService _outputDataService;
+    private readonly INetworkDatasetRegistry _datasets;
 
     public FeedProvisioningManager(
         IMapper mapper,
         ILogger<FeedProvisioningManager> logger,
         IFeedDataService feedDataService,
-        IOutputDataService outputDataService)
+        IOutputDataService outputDataService,
+        INetworkDatasetRegistry datasets)
         : base(logger, mapper)
     {
         _mapper = mapper;
         _logger = logger;
         _feedDataService = feedDataService;
         _outputDataService = outputDataService;
+        _datasets = datasets;
     }
 
     public async Task<Feed> CreateFeedFromManifestAsync(FeedManifest manifest, string hash, CancellationToken ct = default)
     {
         var feed = _mapper.Map<Feed>(manifest);
 
+        feed.DataType = _datasets.RequireByKey(RequiredDataset(manifest)).Id;
         feed.IsLocal = true;
         feed.Hash = hash;
 
@@ -62,6 +67,7 @@ public class FeedProvisioningManager : BaseManager, IFeedProvisioningManager
 
         _mapper.Map(manifest, feed);
 
+        feed.DataType = _datasets.RequireByKey(RequiredDataset(manifest)).Id;
         feed.IsLocal = true;
         feed.Hash = hash;
 
@@ -134,6 +140,10 @@ public class FeedProvisioningManager : BaseManager, IFeedProvisioningManager
     {
         return !string.IsNullOrWhiteSpace(feedManifest.Name) &&
                !string.IsNullOrWhiteSpace(feedManifest.Config.Source.NetworkId) &&
-               feedManifest.Config.Source.DataType != null;
+               !string.IsNullOrWhiteSpace(feedManifest.Config.Source.DataType);
     }
+
+    private static string RequiredDataset(FeedManifest manifest)
+        => manifest.Config.Source.DataType
+            ?? throw new InvalidOperationException($"Feed manifest {manifest.Name} declares no dataset");
 }

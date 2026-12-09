@@ -587,7 +587,7 @@ public class DeployDataService : IDeployDataService
     {
         var (filterCode, functionCode) = await GetFeedCode(feed, ct);
         var resourceNamespace = await _resourceNamespaceResolver.ResolveForFeedAsync(feed.Id, ct);
-        var dataset = _datasets.ResolveDataset(feed.DataType);
+        var dataset = _datasets.RequireById(feed.DataType);
 
         var req = new FeedDeployRequest(
             Id: feed.Id.ToString(),

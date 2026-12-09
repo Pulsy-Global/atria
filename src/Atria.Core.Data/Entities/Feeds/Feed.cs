@@ -26,7 +26,7 @@ public class Feed : BaseEntity<Guid>, IAuditCreated, IAuditUpdated, IAuditDelete
     [MaxLength(50)]
     public string NetworkId { get; set; }
 
-    public AtriaDataType DataType { get; set; }
+    public int DataType { get; set; }
 
     public ulong? StartBlock { get; set; }
 

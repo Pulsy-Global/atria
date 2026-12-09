@@ -10,7 +10,6 @@ import type {
     Tag,
 } from '../../../api/api.client';
 import {
-    AtriaDataType,
     CreateFeed,
     ErrorHandlingStrategy,
     FeedStatus,
@@ -259,7 +258,7 @@ export class FeedFormFacade {
                 [Validators.required],
             ],
             dataset: [
-                feedData?.dataType || AtriaDataType.BlockWithTransactions,
+                feedData?.dataType || 'BlockWithTransactions',
                 [Validators.required],
             ],
             errorHandlingStrategy: [

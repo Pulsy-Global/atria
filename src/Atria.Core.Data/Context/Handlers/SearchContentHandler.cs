@@ -1,3 +1,4 @@
+using Atria.Common.Datasets;
 using Atria.Core.Data.Context.Handlers.Abstractions;
 using Atria.Core.Data.Entities.Feeds;
 using Atria.Core.Data.Entities.Outputs;
@@ -6,7 +7,8 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace Atria.Core.Data.Context.Handlers;
 
-public class SearchContentHandler : ISaveChangesHandler
+public class SearchContentHandler(INetworkDatasetRegistry datasets)
+    : ISaveChangesHandler
 {
     public Task HandleAsync(ChangeTracker changeTracker)
     {
@@ -20,7 +22,15 @@ public class SearchContentHandler : ISaveChangesHandler
 
             feed.SearchContent = string.Join(
                 " ",
-                new[] { feed.Name, feed.Description, feed.NetworkId, feed.Version, feed.DataType.ToString(), feed.ErrorHandling.ToString() }
+                new[]
+                {
+                    feed.Name,
+                    feed.Description,
+                    feed.NetworkId,
+                    feed.Version,
+                    datasets.KeyOf(feed.DataType),
+                    feed.ErrorHandling.ToString(),
+                }
                     .Where(s => !string.IsNullOrEmpty(s))
                     .Select(s => s!.ToLowerInvariant())
                     .Distinct());

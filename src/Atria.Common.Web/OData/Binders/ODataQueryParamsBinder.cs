@@ -1,4 +1,6 @@
+using Atria.Common.Exceptions;
 using Atria.Common.Extensions;
+using Atria.Common.OData;
 using Atria.Common.Web.OData.Attributes;
 using Atria.Common.Web.OData.Models;
 using Atria.Common.Web.OData.Visitors;
@@ -101,8 +103,11 @@ public class ODataQueryParamsBinder : IModelBinder
     }
 
     public static IQueryCollection HandleQueryParemeters<T>(
-        IQueryCollection query)
+        IQueryCollection query,
+        IServiceProvider? services)
     {
+        query = HandleVocabularyFilters<T>(query, services);
+
         var modelTypes = typeof(T)
             .GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Where(x => Attribute.IsDefined(x, typeof(ODataHandleAsString)));
@@ -203,12 +208,14 @@ public class ODataQueryParamsBinder : IModelBinder
         var entityClrType = GetModelClrType(bindingContext.ModelType);
 
         var handleQueryParameters =
-            (Func<IQueryCollection, IQueryCollection>)Delegate
+            (Func<IQueryCollection, IServiceProvider, IQueryCollection>)Delegate
                 .CreateDelegate(
-                    typeof(Func<IQueryCollection, IQueryCollection>),
+                    typeof(Func<IQueryCollection, IServiceProvider, IQueryCollection>),
                     _handleQueryParameters.MakeGenericMethod(entityClrType));
 
-        request.Query = handleQueryParameters(request.Query);
+        request.Query = handleQueryParameters(
+            request.Query,
+            bindingContext.HttpContext.RequestServices);
 
         if (request.HttpContext.Features.Get<IODataFeature>() == null)
         {
@@ -456,5 +463,73 @@ public class ODataQueryParamsBinder : IModelBinder
             skip,
             top,
             search);
+    }
+
+    private static IQueryCollection HandleVocabularyFilters<T>(
+        IQueryCollection query,
+        IServiceProvider? services)
+    {
+        var filters = new List<(PropertyInfo Property, IODataValueFilter Filter)>();
+
+        foreach (var property in typeof(T).GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        {
+            var filter = property.GetCustomAttributes(inherit: false).OfType<IODataValueFilter>().SingleOrDefault();
+
+            if (filter != null)
+            {
+                filters.Add((property, filter));
+            }
+        }
+
+        if (filters.Count == 0)
+        {
+            return query;
+        }
+
+        if (services is null)
+        {
+            throw new InvalidOperationException(
+                $"Cannot bind a value filter of {typeof(T).Name}: request services are unavailable.");
+        }
+
+        var queryDictionary = query.ToDictionary(x => x.Key, x => x.Value);
+
+        foreach (var (property, filter) in filters)
+        {
+            var target = filter.MapTo is null
+                ? property
+                : typeof(T).GetProperty(filter.MapTo)
+                    ?? throw new ArgumentException(
+                        $"{typeof(T).Name}.{filter.MapTo}, referenced by {property.Name}, does not exist.");
+
+            if (target.PropertyType == property.PropertyType)
+            {
+                continue;
+            }
+
+            var translator = (IODataValueTranslator)ActivatorUtilities
+                .GetServiceOrCreateInstance(services, filter.TranslatorType);
+
+            if (queryDictionary.TryGetValue("$filter", out var value))
+            {
+                queryDictionary["$filter"] = Regex.Replace(
+                    value !,
+                    @$"\b{property.Name}\b[ \t]+([^\s]+)[ \t]+'([^'\s]+)'",
+                    match => $"{target.Name} {match.Groups[1].Value} " +
+                        $"{translator.Translate(match.Groups[2].Value)}",
+                    RegexOptions.IgnoreCase);
+            }
+
+            if (queryDictionary.TryGetValue("$orderby", out var ordering))
+            {
+                queryDictionary["$orderby"] = Regex.Replace(
+                    ordering !,
+                    @$"\b{property.Name}\b",
+                    target.Name,
+                    RegexOptions.IgnoreCase);
+            }
+        }
+
+        return new QueryCollection(queryDictionary);
     }
 }

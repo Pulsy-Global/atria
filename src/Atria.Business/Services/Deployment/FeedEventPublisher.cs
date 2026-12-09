@@ -33,7 +33,7 @@ public class FeedEventPublisher : IFeedEventPublisher
     public async Task<TestResult> ExecuteFeedTestAsync(TestRequest request, CancellationToken ct = default)
     {
         var resourceNamespace = _resourceNamespaceResolver.Resolve();
-        var dataset = _datasets.ResolveDataset(request.DataType);
+        var dataset = _datasets.RequireByKey(request.DataType);
 
         var deployRequest = new FeedDeployRequest(
             Id: Guid.NewGuid().ToString(),

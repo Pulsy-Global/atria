@@ -1,4 +1,3 @@
-using Atria.Core.Data.Entities.Enums;
 using System.ComponentModel.DataAnnotations;
 
 namespace Atria.Core.Business.Models.Dto.Feed;
@@ -10,7 +9,8 @@ public class TestRequestDto
     public string BlockchainId { get; set; }
 
     [Required]
-    public AtriaDataType DataType { get; set; }
+    [MaxLength(64)]
+    public string DataType { get; set; }
 
     [Required]
     [MaxLength(255)]
