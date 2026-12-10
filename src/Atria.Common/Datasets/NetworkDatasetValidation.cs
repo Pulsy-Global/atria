@@ -1,5 +1,4 @@
 using Atria.Common.Models.Options;
-using Atria.Contracts.Events.Feed.Enums;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.RegularExpressions;
 
@@ -69,23 +68,6 @@ public static class NetworkDatasetValidation
             return false;
         }
 
-        FeedDataType? legacyFeedType = null;
-
-        if (options.LegacyFeedTypeId.HasValue)
-        {
-            var legacyId = options.LegacyFeedTypeId.Value;
-
-            if (!Enum.IsDefined((FeedDataType)legacyId))
-            {
-                error =
-                    $"Network family '{familyKey}' declares dataset '{key}' with legacyFeedTypeId {legacyId}, " +
-                    $"which is not a {nameof(FeedDataType)} member.";
-                return false;
-            }
-
-            legacyFeedType = (FeedDataType)legacyId;
-        }
-
         dataset = new NetworkDataset(
             familyKey,
             key.Trim(),
@@ -93,7 +75,7 @@ public static class NetworkDatasetValidation
             name,
             options.Label?.Trim() ?? string.Empty,
             options.RequiresDebug,
-            legacyFeedType);
+            options.AliasId);
 
         error = null;
         return true;
@@ -127,14 +109,6 @@ public static class NetworkDatasetValidation
             error =
                 $"Dataset id {candidate.Id} is used by '{declared.Key}' ('{declared.FamilyKey}') " +
                 $"and '{candidate.Key}' ('{candidate.FamilyKey}').";
-            return false;
-        }
-
-        if (declared.LegacyFeedType.HasValue && declared.LegacyFeedType == candidate.LegacyFeedType)
-        {
-            error =
-                $"Legacy feed type {declared.LegacyFeedType} is claimed by both '{declared.Key}' " +
-                $"('{declared.FamilyKey}') and '{candidate.Key}' ('{candidate.FamilyKey}').";
             return false;
         }
 

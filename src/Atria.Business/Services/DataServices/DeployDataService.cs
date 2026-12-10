@@ -596,7 +596,7 @@ public class DeployDataService : IDeployDataService
             FilterCode: filterCode,
             FunctionCode: functionCode,
             OutputIds: feed.FeedOutputs.Select(x => x.OutputId.ToString()).ToList(),
-            FeedDataType: dataset.LegacyFeedType,
+            FeedDataType: dataset.AliasId is int aliasId ? (FeedDataType)aliasId : null,
             Type: string.IsNullOrEmpty(filterCode) ? FeedType.Passthrough : FeedType.Filtered,
             BlockDelay: feed.BlockDelay,
             ErrorHandling: (Contracts.Events.Feed.Enums.ErrorHandlingStrategy)(int)feed.ErrorHandling,

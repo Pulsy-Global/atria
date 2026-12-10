@@ -6,19 +6,19 @@
           "Id": 100,
           "Name": "transactions",
           "Label": "Blocks with Transactions",
-          "LegacyFeedTypeId": 0
+          "AliasId": 0
         },
         "BlockWithLogs": {
           "Id": 200,
           "Name": "logs",
           "Label": "Blocks with Logs",
-          "LegacyFeedTypeId": 1
+          "AliasId": 1
         },
         "BlockWithTraces": {
           "Id": 300,
           "Name": "traces",
           "Label": "Blocks with Traces",
-          "LegacyFeedTypeId": 2,
+          "AliasId": 2,
           "RequiresDebug": true
         }
       },

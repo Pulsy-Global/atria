@@ -10,5 +10,5 @@ public class NetworkDatasetOptions
 
     public bool RequiresDebug { get; set; }
 
-    public int? LegacyFeedTypeId { get; set; }
+    public int? AliasId { get; set; }
 }

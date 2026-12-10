@@ -1,5 +1,4 @@
 using Atria.Common.Datasets;
-using Atria.Contracts.Events.Feed.Enums;
 using Atria.Feed.Ingestor.Config.Options;
 using Atria.Feed.Ingestor.Interfaces;
 using Atria.Feed.Ingestor.Models;
@@ -78,9 +77,9 @@ public class EvmChainModuleTests
             {
                 Datasets =
                 [
-                    Dataset(EvmDataTypes.Transactions, 100, "BlockWithTransactions", FeedDataType.Transactions),
-                    Dataset(EvmDataTypes.Logs, 200, "BlockWithLogs", FeedDataType.Logs),
-                    Dataset(EvmDataTypes.Traces, 300, "BlockWithTraces", FeedDataType.Traces),
+                    Dataset(EvmDataTypes.Transactions, 100, "BlockWithTransactions", 0),
+                    Dataset(EvmDataTypes.Logs, 200, "BlockWithLogs", 1),
+                    Dataset(EvmDataTypes.Traces, 300, "BlockWithTraces", 2, requiresDebug: true),
                 ],
             });
 
@@ -88,7 +87,7 @@ public class EvmChainModuleTests
         string name,
         int id,
         string key,
-        FeedDataType legacyFeedType,
+        int? aliasId,
         bool requiresDebug = false)
-        => new("EVM", key, id, name, key, requiresDebug, legacyFeedType);
+        => new("EVM", key, id, name, key, requiresDebug, aliasId);
 }

@@ -10,10 +10,6 @@
     </ItemGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\Atria.Contracts\Atria.Contracts.csproj" />
-    </ItemGroup>
-
-    <ItemGroup>
       <FrameworkReference Include="Microsoft.AspNetCore.App" />
     </ItemGroup>
 
