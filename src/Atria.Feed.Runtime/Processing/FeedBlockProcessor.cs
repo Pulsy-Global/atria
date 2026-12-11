@@ -3,7 +3,6 @@ using Atria.Common.Messaging.ServiceBus;
 using Atria.Common.Observability.Models;
 using Atria.Contracts.Events.Feed;
 using Atria.Contracts.Events.Feed.Enums;
-using Atria.Contracts.Subjects.Blockchain;
 using Atria.Contracts.Subjects.Feed;
 using Atria.Feed.Runtime.Engine;
 using Atria.Feed.Runtime.Engine.Exceptions;
@@ -53,9 +52,22 @@ public sealed class FeedBlockProcessor
     {
         var feedId = feed.FeedRuntime.Id;
         var chainId = feed.FeedRuntime.ChainId;
-        var dataType = Blockchain.DataTypes.Resolve(feed.FeedRuntime.DatasetId, feed.FeedRuntime.DataType);
+        var dataType = feed.FeedRuntime.DatasetId;
         var blockDelay = feed.FeedRuntime.BlockDelay;
         var metricScope = BusinessMetricScope.Create(feed.FeedRuntime.ResourceNamespace, feedId);
+
+        if (string.IsNullOrWhiteSpace(dataType))
+        {
+            _logger.LogError("Feed {FeedId} carries no dataset id, pausing", feedId);
+
+            await PublishPauseEventAsync(
+                feedId,
+                feed.FeedRuntime.DeployId,
+                FeedPauseSource.Runtime,
+                "Feed was deployed without a dataset id.",
+                ct);
+            return;
+        }
 
         var cursor = await _cursorStore.GetAsync(feedId, ct);
 

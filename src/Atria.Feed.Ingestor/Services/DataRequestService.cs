@@ -1,8 +1,6 @@
 using Atria.Common.Messaging.ServiceBus;
 using Atria.Common.Networks;
 using Atria.Contracts.Events.Feed;
-using Atria.Contracts.Events.Feed.Enums;
-using Atria.Contracts.Subjects.Blockchain;
 using Atria.Contracts.Subjects.Feed;
 using Atria.Feed.Ingestor.Config.Options;
 using Atria.Feed.Ingestor.Interfaces;
@@ -65,39 +63,28 @@ public class DataRequestService : BackgroundService
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to handle test request for {Dataset} on block {Block}", msg.Data.DatasetId ?? msg.Data.DataType?.ToString() ?? "unknown", msg.Data.BlockNumber);
+                _logger.LogError(ex, "Failed to handle test request for {Dataset} on block {Block}", msg.Data.DatasetId ?? "unknown", msg.Data.BlockNumber);
             }
         }
     }
 
-    // TODO(platform): the enum fallback disappears with FeedDataType.
     private bool TryResolveDataset(FeedDataRequest request, FetchedBlock block, out object? data)
     {
         data = null;
 
-        string dataTypeId;
-
-        try
-        {
-            dataTypeId = Blockchain.DataTypes.Resolve(request.DatasetId, request.DataType);
-        }
-        catch (ArgumentException)
+        if (string.IsNullOrWhiteSpace(request.DatasetId)
+            || !_familyDatasetNames.Contains(request.DatasetId, StringComparer.OrdinalIgnoreCase))
         {
             return false;
         }
 
-        if (!_familyDatasetNames.Contains(dataTypeId, StringComparer.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        return block.Datasets.TryGetValue(dataTypeId, out data);
+        return block.Datasets.TryGetValue(request.DatasetId, out data);
     }
 
     private async Task HandleTestRequest(string replyTo, FeedDataRequest request, CancellationToken ct)
     {
         var chain = _chainOptions.Id;
-        var requested = request.DatasetId ?? request.DataType.ToString();
+        var requested = request.DatasetId ?? "unknown";
 
         try
         {

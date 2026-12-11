@@ -5,20 +5,17 @@
         "BlockWithTransactions": {
           "Id": 100,
           "Name": "transactions",
-          "Label": "Blocks with Transactions",
-          "AliasId": 0
+          "Label": "Blocks with Transactions"
         },
         "BlockWithLogs": {
           "Id": 200,
           "Name": "logs",
-          "Label": "Blocks with Logs",
-          "AliasId": 1
+          "Label": "Blocks with Logs"
         },
         "BlockWithTraces": {
           "Id": 300,
           "Name": "traces",
           "Label": "Blocks with Traces",
-          "AliasId": 2,
           "RequiresDebug": true
         }
       },

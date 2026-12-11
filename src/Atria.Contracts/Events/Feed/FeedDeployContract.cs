@@ -2,7 +2,6 @@ using Atria.Contracts.Events.Feed.Enums;
 
 namespace Atria.Contracts.Events.Feed;
 
-// TODO(platform): remove FeedDataType together with the bridge in Blockchain.DataTypes.
 public record FeedDeployRequest(
     string Id,
     string DeployId,
@@ -10,7 +9,6 @@ public record FeedDeployRequest(
     string? FilterCode,
     string? FunctionCode,
     List<string>? OutputIds,
-    FeedDataType? FeedDataType,
     FeedType Type,
     FilterLangKind FilterLangKind = FilterLangKind.JavaScript,
     FunctionLangKind FunctionLangKind = FunctionLangKind.JavaScript,

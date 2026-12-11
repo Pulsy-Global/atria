@@ -77,9 +77,9 @@ public class EvmChainModuleTests
             {
                 Datasets =
                 [
-                    Dataset(EvmDataTypes.Transactions, 100, "BlockWithTransactions", 0),
-                    Dataset(EvmDataTypes.Logs, 200, "BlockWithLogs", 1),
-                    Dataset(EvmDataTypes.Traces, 300, "BlockWithTraces", 2, requiresDebug: true),
+                    Dataset(EvmDataTypes.Transactions, 100, "BlockWithTransactions"),
+                    Dataset(EvmDataTypes.Logs, 200, "BlockWithLogs"),
+                    Dataset(EvmDataTypes.Traces, 300, "BlockWithTraces", requiresDebug: true),
                 ],
             });
 
@@ -87,7 +87,6 @@ public class EvmChainModuleTests
         string name,
         int id,
         string key,
-        int? aliasId,
         bool requiresDebug = false)
-        => new("EVM", key, id, name, key, requiresDebug, aliasId);
+        => new("EVM", key, id, name, key, requiresDebug);
 }

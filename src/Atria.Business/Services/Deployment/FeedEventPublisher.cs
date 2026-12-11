@@ -39,7 +39,6 @@ public class FeedEventPublisher : IFeedEventPublisher
             Id: Guid.NewGuid().ToString(),
             DeployId: Guid.NewGuid().ToString(),
             ChainId: request.BlockchainId,
-            FeedDataType: dataset.AliasId is int aliasId ? (FeedDataType)aliasId : null,
             FilterCode: request.FilterCode,
             FunctionCode: request.FunctionCode,
             OutputIds: request.OutputsIds,
