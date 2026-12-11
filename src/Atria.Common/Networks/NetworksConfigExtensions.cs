@@ -1,6 +1,6 @@
-using Atria.Common.Models.Options;
+using Atria.Common.NetworkFamilies.Options;
 
-namespace Atria.Common.Extensions;
+namespace Atria.Common.Networks;
 
 public static class NetworksConfigExtensions
 {

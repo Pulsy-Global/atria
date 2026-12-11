@@ -1,6 +1,7 @@
+using Atria.Common.NetworkFamilies.Registry;
 using Atria.Common.OData;
 
-namespace Atria.Common.Datasets;
+namespace Atria.Common.NetworkFamilies.OData;
 
 public sealed class DatasetValueTranslator(INetworkDatasetRegistry datasets)
     : IODataValueTranslator

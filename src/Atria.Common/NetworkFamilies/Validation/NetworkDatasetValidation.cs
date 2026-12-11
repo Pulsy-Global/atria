@@ -1,8 +1,9 @@
-using Atria.Common.Models.Options;
+using Atria.Common.NetworkFamilies.Models;
+using Atria.Common.NetworkFamilies.Options;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.RegularExpressions;
 
-namespace Atria.Common.Datasets;
+namespace Atria.Common.NetworkFamilies.Validation;
 
 public static class NetworkDatasetValidation
 {

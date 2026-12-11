@@ -1,4 +1,4 @@
-namespace Atria.Common.Datasets;
+namespace Atria.Common.NetworkFamilies.Models;
 
 public sealed record NetworkDataset(
     string FamilyKey,

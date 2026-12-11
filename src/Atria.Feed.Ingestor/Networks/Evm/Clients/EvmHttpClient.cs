@@ -1,4 +1,4 @@
-using Atria.Common.Models.Options;
+using Atria.Common.Networks;
 using Atria.Feed.Ingestor.Networks.Evm.Contracts.BlockWithLogs;
 using Atria.Feed.Ingestor.Networks.Evm.Contracts.BlockWithLogs.Models;
 using Atria.Feed.Ingestor.Networks.Evm.Contracts.BlockWithTransactions.Models;

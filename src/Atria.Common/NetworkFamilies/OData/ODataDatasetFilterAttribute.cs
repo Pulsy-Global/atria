@@ -1,6 +1,6 @@
 using Atria.Common.OData;
 
-namespace Atria.Common.Datasets;
+namespace Atria.Common.NetworkFamilies.OData;
 
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class ODataDatasetFilterAttribute : Attribute, IODataValueFilter

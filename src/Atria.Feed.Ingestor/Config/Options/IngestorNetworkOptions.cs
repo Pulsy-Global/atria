@@ -1,5 +1,5 @@
-using Atria.Common.Datasets;
-using Atria.Common.Models.Options;
+using Atria.Common.NetworkFamilies.Models;
+using Atria.Common.Networks;
 
 namespace Atria.Feed.Ingestor.Config.Options;
 

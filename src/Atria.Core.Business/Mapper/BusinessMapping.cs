@@ -1,6 +1,6 @@
 using Atria.Business.Models;
 using Atria.Common.KV.Models;
-using Atria.Common.Models.Options;
+using Atria.Common.Networks;
 using Atria.Core.Business.Mapper.Helpers;
 using Atria.Core.Business.Models.Dto.Feed;
 using Atria.Core.Business.Models.Dto.Kv;

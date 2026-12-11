@@ -1,4 +1,6 @@
-namespace Atria.Common.Datasets;
+using Atria.Common.NetworkFamilies.Models;
+
+namespace Atria.Common.NetworkFamilies.Registry;
 
 public interface INetworkDatasetRegistry
 {

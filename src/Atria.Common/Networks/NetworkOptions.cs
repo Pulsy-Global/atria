@@ -1,4 +1,4 @@
-namespace Atria.Common.Models.Options;
+namespace Atria.Common.Networks;
 
 public class NetworkOptions
 {

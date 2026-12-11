@@ -1,4 +1,4 @@
-using Atria.Common.Datasets;
+using Atria.Common.NetworkFamilies.OData;
 using Atria.Common.Web.Models.Abstractions;
 using Atria.Common.Web.OData.Attributes;
 using Atria.Core.Data.Entities.Enums;

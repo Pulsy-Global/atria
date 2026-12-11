@@ -1,4 +1,4 @@
-using Atria.Common.Models.Options;
+using Atria.Common.Networks;
 using Atria.Feed.Ingestor.Networks.Evm.Interfaces;
 using Atria.Feed.Ingestor.Observability;
 using Microsoft.Extensions.Logging;

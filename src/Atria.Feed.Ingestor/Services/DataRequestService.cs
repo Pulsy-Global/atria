@@ -1,5 +1,5 @@
 using Atria.Common.Messaging.ServiceBus;
-using Atria.Common.Models.Options;
+using Atria.Common.Networks;
 using Atria.Contracts.Events.Feed;
 using Atria.Contracts.Events.Feed.Enums;
 using Atria.Contracts.Subjects.Blockchain;

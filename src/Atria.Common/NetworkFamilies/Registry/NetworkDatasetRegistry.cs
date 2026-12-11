@@ -1,8 +1,10 @@
 using Atria.Common.Exceptions;
-using Atria.Common.Models.Options;
+using Atria.Common.NetworkFamilies.Models;
+using Atria.Common.NetworkFamilies.Options;
+using Atria.Common.NetworkFamilies.Validation;
 using Microsoft.Extensions.Options;
 
-namespace Atria.Common.Datasets;
+namespace Atria.Common.NetworkFamilies.Registry;
 
 public sealed class NetworkDatasetRegistry : INetworkDatasetRegistry
 {

@@ -1,4 +1,4 @@
-using Atria.Common.Models.Options;
+using Atria.Common.Networks;
 using Mapster;
 using MapsterMapper;
 using Microsoft.Extensions.Configuration;

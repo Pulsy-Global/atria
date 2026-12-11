@@ -1,4 +1,4 @@
-using Atria.Common.Models.Options;
+using Atria.Common.Networks;
 using Atria.Feed.Ingestor.Config.Options;
 using Atria.Feed.Ingestor.Interfaces;
 using Atria.Feed.Ingestor.Models;
