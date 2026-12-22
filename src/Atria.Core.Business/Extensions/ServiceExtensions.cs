@@ -3,6 +3,7 @@ using Atria.Common.Net;
 using Atria.Core.Business.Facades;
 using Atria.Core.Business.Managers;
 using Atria.Core.Business.Managers.Interfaces;
+using Atria.Core.Business.Mapper.Helpers;
 using Atria.Core.Business.Models.Options;
 using Atria.Core.Business.Services.Metrics;
 using Atria.Core.Business.Services.Probe;
@@ -25,6 +26,7 @@ public static class ServiceExtensions
         services.AddTransient<KvFacade>();
         services.AddTransient<FeedMetricsFacade>();
 
+        services.AddTransient<FeedMappingHelper>();
         services.AddTransient<IFeedManager, FeedManager>();
         services.AddTransient<IDeployManager, DeployManager>();
         services.AddTransient<IOutputManager, OutputManager>();

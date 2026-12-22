@@ -3,7 +3,6 @@ using Atria.Common.Messaging.Extensions;
 using Atria.Common.Web.Configuration;
 using Atria.Common.Worker.Extensions;
 using Atria.Feed.Ingestor.Extensions;
-using Atria.Feed.Ingestor.Services;
 using Atria.Pipeline.Extensions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,10 +20,7 @@ builder.Services.ConfigureIngestorOptions(builder.Configuration);
 builder.Services.AddMessaging(builder.Configuration);
 builder.Services.AddBlockProvider(builder.Configuration);
 builder.Services.AddNatsHealthChecks(builder.Configuration);
-builder.Services.AddNodeClient();
-builder.Services.AddRealtimePublisher();
-builder.Services.AddHostedService<DataRequestService>();
-builder.Services.AddHostedService<ChainHeadRequestHandler>();
+builder.Services.AddNetworkModule(builder.Configuration);
 
 var app = builder.Build();
 

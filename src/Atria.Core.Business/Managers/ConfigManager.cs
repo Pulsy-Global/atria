@@ -1,14 +1,17 @@
 using Atria.Common.Exceptions;
+using Atria.Common.Extensions;
 using Atria.Common.Messaging.RequestReply;
-using Atria.Common.Models.Options;
+using Atria.Common.NetworkFamilies.Models;
+using Atria.Common.NetworkFamilies.Registry;
+using Atria.Common.Networks;
 using Atria.Contracts.Events.Blockchain;
 using Atria.Contracts.Subjects.Blockchain;
 using Atria.Core.Business.Managers.Interfaces;
 using Atria.Core.Business.Models.Dto.Network;
-using Atria.Core.Data.Entities.Enums;
 using MapsterMapper;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 
 namespace Atria.Core.Business.Managers;
@@ -16,16 +19,19 @@ namespace Atria.Core.Business.Managers;
 public class ConfigManager : BaseManager, IConfigManager
 {
     private readonly NetworksConfig _networksConfig;
+    private readonly INetworkDatasetRegistry _datasets;
     private readonly IRequestClient _requestClient;
 
     public ConfigManager(
         ILogger<ConfigManager> logger,
         IMapper mapper,
         IOptions<NetworksConfig> networksConfig,
+        INetworkDatasetRegistry datasets,
         IRequestClient requestClient)
         : base(logger, mapper)
     {
         _networksConfig = networksConfig.Value;
+        _datasets = datasets;
         _requestClient = requestClient;
     }
 
@@ -42,7 +48,7 @@ public class ConfigManager : BaseManager, IConfigManager
                     .Select(env =>
                     {
                         var envDto = Mapper.Map<EnvironmentDto>(env);
-                        envDto.AvailableDatasets = GetAvailableDatasets(env.DebugRequestsEnabled);
+                        envDto.AvailableDatasets = GetAvailableDatasets(n.NetworkFamily, env.DebugRequestsEnabled);
                         return envDto;
                     })
                     .ToArray();
@@ -56,11 +62,9 @@ public class ConfigManager : BaseManager, IConfigManager
 
     public async Task<LatestBlockDto> GetLatestBlockAsync(string networkId)
     {
-        var networkConfig = FindNetworkById(networkId);
-
-        if (networkConfig == null)
+        if (!IsValidNetwork(networkId, out var error))
         {
-            throw new ItemNotFoundException($"Network with ID '{networkId}' not found");
+            throw new ItemNotFoundException(error);
         }
 
         var subject = Blockchain.Subjects.ChainHeadRequest(networkId);
@@ -70,53 +74,113 @@ public class ConfigManager : BaseManager, IConfigManager
             subject,
             request);
 
-        if (response is null || !response.Success || !response.BlockNumber.HasValue)
+        if (!IsValidHead(response, networkId, out var blockNumber, out error))
         {
-            throw new ItemNotFoundException(
-                $"Latest block for network '{networkId}' not found. Ensure ingestor is running.");
+            throw new ItemNotFoundException(error);
         }
 
         return new LatestBlockDto
         {
             NetworkId = networkId,
-            BlockNumber = new BigInteger(response.BlockNumber.Value),
+            BlockNumber = new BigInteger(blockNumber),
         };
     }
 
-    private NetworkOptions? FindNetworkById(string networkId)
+    public void ValidateDatasetForNetwork(string networkId, string? key)
     {
-        foreach (var group in _networksConfig.Networks.Values)
+        if (!TryFindEnvironment(networkId, out var group, out var environment))
         {
-            if (group.Disabled)
+            throw new ValidationException($"Network with ID '{networkId}' not found");
+        }
+
+        var available = GetAvailableDatasets(group.NetworkFamily, environment.DebugRequestsEnabled);
+
+        if (string.IsNullOrWhiteSpace(key)
+            || !available.Contains(key, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new ValidationException(
+                $"Dataset '{key}' is not available for network '{networkId}'. " +
+                $"Available: {string.Join(", ", available)}.");
+        }
+    }
+
+    private static bool IsValidHead(
+        ChainHeadResponse? response,
+        string networkId,
+        out ulong blockNumber,
+        [NotNullWhen(false)] out string? error)
+    {
+        if (response is null || !response.Success || !response.BlockNumber.HasValue)
+        {
+            blockNumber = 0;
+            error = $"Latest block for network '{networkId}' not found. Ensure ingestor is running.";
+            return false;
+        }
+
+        blockNumber = response.BlockNumber.Value;
+        error = null;
+        return true;
+    }
+
+    private static bool IsValidOffer(NetworkDataset dataset, bool debugRequestsEnabled)
+        => debugRequestsEnabled || !dataset.RequiresDebug;
+
+    private bool IsValidNetwork(string networkId, [NotNullWhen(false)] out string? error)
+    {
+        if (!TryFindEnvironment(networkId, out _, out _))
+        {
+            error = $"Network with ID '{networkId}' not found";
+            return false;
+        }
+
+        error = null;
+        return true;
+    }
+
+    private bool TryFindEnvironment(
+        string networkId,
+        [NotNullWhen(true)] out NetworkGroupOptions? group,
+        [NotNullWhen(true)] out NetworkOptions? environment)
+    {
+        foreach (var candidate in _networksConfig.Networks.Values)
+        {
+            if (candidate.Disabled)
             {
                 continue;
             }
 
-            var network = group.Environments
+            var network = candidate.Environments
                 .FirstOrDefault(e => e.Id == networkId && !e.Disabled);
 
             if (network != null)
             {
-                return network;
+                group = candidate;
+                environment = network;
+                return true;
             }
         }
 
-        return null;
+        group = null;
+        environment = null;
+        return false;
     }
 
-    private AtriaDataType[] GetAvailableDatasets(bool debugRequestsEnabled)
+    private string[] GetAvailableDatasets(string networkFamily, bool debugRequestsEnabled)
     {
-        var datasets = new List<AtriaDataType>
-        {
-            AtriaDataType.BlockWithTransactions,
-            AtriaDataType.BlockWithLogs,
-        };
+        var declared = _datasets.GetFamilyDatasets(networkFamily);
 
-        if (debugRequestsEnabled)
+        if (declared.Count == 0)
         {
-            datasets.Add(AtriaDataType.BlockWithTraces);
+            Logger.LogWarning(
+                "Network family {Family} is not declared, disabled or declares no datasets in network-families.json; no datasets offered",
+                networkFamily);
+
+            return [];
         }
 
-        return datasets.ToArray();
+        return declared
+            .Where(dataset => IsValidOffer(dataset, debugRequestsEnabled))
+            .Select(static dataset => dataset.Key)
+            .ToArray();
     }
 }

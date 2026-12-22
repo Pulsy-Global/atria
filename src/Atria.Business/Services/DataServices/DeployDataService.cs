@@ -1,9 +1,11 @@
+using Atria.Business.Extensions;
 using Atria.Business.Models;
 using Atria.Business.Services.DataServices.Interfaces;
 using Atria.Business.Services.Deployment.Interfaces;
 using Atria.Business.Services.Namespaces.Interfaces;
 using Atria.Business.Services.Storage.Interfaces;
 using Atria.Common.Exceptions;
+using Atria.Common.NetworkFamilies.Registry;
 using Atria.Contracts.Events.Feed;
 using Atria.Contracts.Events.Feed.Enums;
 using Atria.Core.Data.Entities.Deploys;
@@ -14,7 +16,9 @@ using Atria.Core.Data.UnitOfWork.Factory;
 using Atria.Pipeline.Interfaces;
 using Atria.Pipeline.Stores;
 using Microsoft.Extensions.Logging;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
+using System.Numerics;
 
 namespace Atria.Business.Services.DataServices;
 
@@ -29,6 +33,7 @@ public class DeployDataService : IDeployDataService
     private readonly ChainStateStore _chainStateStore;
     private readonly IFileSystemService _fileStorageService;
     private readonly IResourceNamespaceResolver _resourceNamespaceResolver;
+    private readonly INetworkDatasetRegistry _datasets;
 
     public DeployDataService(
         IFeedEventPublisher feedEventPublisher,
@@ -37,6 +42,7 @@ public class DeployDataService : IDeployDataService
         IUnitOfWorkFactory unitOfWorkFactory,
         IFileSystemService fileStorageService,
         IResourceNamespaceResolver resourceNamespaceResolver,
+        INetworkDatasetRegistry datasets,
         ILogger<DeployDataService> logger)
     {
         _feedEventPublisher = feedEventPublisher;
@@ -45,6 +51,7 @@ public class DeployDataService : IDeployDataService
         _unitOfWorkFactory = unitOfWorkFactory;
         _fileStorageService = fileStorageService;
         _resourceNamespaceResolver = resourceNamespaceResolver;
+        _datasets = datasets;
         _logger = logger;
     }
 
@@ -62,15 +69,15 @@ public class DeployDataService : IDeployDataService
         var feed = await uow.FeedRepository.GetAsync(
             x => x.Id == feedId, ct, x => x.FeedOutputs);
 
-        if (feed == null)
+        if (!IsValidFeed(feed, feedId, out var error))
         {
-            throw new InvalidOperationException($"Feed with ID {feedId} not found");
+            throw new InvalidOperationException(error);
         }
 
         var feedCursor = await _feedCursorStore.GetAsync(feed.Id.ToString(), ct);
         var tail = await _chainStateStore.GetTailAsync(feed.NetworkId, ct);
 
-        if (feedCursor.HasValue && feedCursor < tail)
+        if (!IsValidCursor(feedCursor, tail))
         {
             _logger.LogError(
                 "Feed cursor (block {FeedCursor}) is behind chain tail (block {ChainTail}).",
@@ -132,9 +139,9 @@ public class DeployDataService : IDeployDataService
         var feed = await uow.FeedRepository.GetAsync(
             x => x.Id == feedId, ct, x => x.FeedOutputs);
 
-        if (feed == null)
+        if (!IsValidFeed(feed, feedId, out var feedError))
         {
-            throw new InvalidOperationException($"Feed with ID {feedId} not found");
+            throw new InvalidOperationException(feedError);
         }
 
         var deployId = feed.CurrentDeployId;
@@ -149,9 +156,9 @@ public class DeployDataService : IDeployDataService
             deployId = deploy?.Id;
         }
 
-        if (!deployId.HasValue)
+        if (!IsValidDeploy(deployId, feedId, out var deployError))
         {
-            throw new InvalidOperationException($"Current deploy for feed with ID {feedId} not found");
+            throw new InvalidOperationException(deployError);
         }
 
         await SendDeployRequestAsync(feed, deployId.Value, ct);
@@ -163,9 +170,9 @@ public class DeployDataService : IDeployDataService
 
         var entity = await uow.FeedRepository.GetAsync(feedId, ct);
 
-        if (entity == null)
+        if (!IsValidFeed(entity, feedId, out var feedError))
         {
-            throw new InvalidOperationException($"Feed with ID {feedId} not found");
+            throw new InvalidOperationException(feedError);
         }
 
         entity.Status = FeedStatus.Pending;
@@ -209,9 +216,9 @@ public class DeployDataService : IDeployDataService
 
         var entity = await uow.FeedRepository.GetAsync(feedId, ct);
 
-        if (entity == null)
+        if (!IsValidFeed(entity, feedId, out var feedError))
         {
-            throw new InvalidOperationException($"Feed with ID {feedId} not found");
+            throw new InvalidOperationException(feedError);
         }
 
         entity.Status = FeedStatus.Pending;
@@ -287,9 +294,9 @@ public class DeployDataService : IDeployDataService
 
         var feed = await uow.FeedRepository.GetAsync(feedId, ct);
 
-        if (feed == null)
+        if (!IsValidFeed(feed, feedId, out var feedError))
         {
-            throw new InvalidOperationException($"Feed with ID {feedId} not found");
+            throw new InvalidOperationException(feedError);
         }
 
         if (feed.CurrentDeployId.HasValue && feed.CurrentDeployId.Value != deployId)
@@ -352,9 +359,9 @@ public class DeployDataService : IDeployDataService
 
         var feed = await uow.FeedRepository.GetAsync(feedId, ct);
 
-        if (feed == null)
+        if (!IsValidFeed(feed, feedId, out var feedError))
         {
-            throw new InvalidOperationException($"Feed with ID {feedId} not found");
+            throw new InvalidOperationException(feedError);
         }
 
         if (feed.Status != FeedStatus.Running || feed.CurrentDeployId != expectedDeployId)
@@ -387,9 +394,7 @@ public class DeployDataService : IDeployDataService
 
     public async Task<TestResult> TestFeedDeployAsync(TestRequest request, CancellationToken ct)
     {
-        var feedDataType = ConvertAtriaDataTypeToFeedDataType(request.DataType);
-
-        var result = await _feedEventPublisher.ExecuteFeedTestAsync(request, feedDataType, ct);
+        var result = await _feedEventPublisher.ExecuteFeedTestAsync(request, ct);
 
         if (result.ServerError != null)
         {
@@ -398,6 +403,43 @@ public class DeployDataService : IDeployDataService
 
         return result;
     }
+
+    private static bool IsValidFeed(
+        [NotNullWhen(true)] Feed? feed,
+        Guid feedId,
+        [NotNullWhen(false)] out string? error)
+    {
+        if (feed == null)
+        {
+            error = $"Feed with ID {feedId} not found";
+            return false;
+        }
+
+        error = null;
+        return true;
+    }
+
+    private static bool IsValidDeploy(
+        [NotNullWhen(true)] Guid? deployId,
+        Guid feedId,
+        [NotNullWhen(false)] out string? error)
+    {
+        if (!deployId.HasValue)
+        {
+            error = $"Current deploy for feed with ID {feedId} not found";
+            return false;
+        }
+
+        error = null;
+        return true;
+    }
+
+    // A cursor the chain has already pruned can never be resumed from, so the
+    // deploy is refused before any state is written.
+    private static bool IsValidCursor(
+        [NotNullWhen(false)] BigInteger? feedCursor,
+        [NotNullWhen(false)] BigInteger? chainTail)
+        => feedCursor is null || chainTail is null || feedCursor >= chainTail;
 
     private async Task<Tuple<string, string>> GetFeedCode(Feed feed, CancellationToken ct)
     {
@@ -424,15 +466,6 @@ public class DeployDataService : IDeployDataService
 
         return await reader.ReadToEndAsync(ct);
     }
-
-    private FeedDataType ConvertAtriaDataTypeToFeedDataType(AtriaDataType dataType) =>
-        dataType switch
-        {
-            AtriaDataType.BlockWithLogs => FeedDataType.Logs,
-            AtriaDataType.BlockWithTraces => FeedDataType.Traces,
-            AtriaDataType.BlockWithTransactions => FeedDataType.Transactions,
-            _ => throw new ArgumentOutOfRangeException(nameof(dataType), $"Unknown data type: {dataType}")
-        };
 
     private async Task DeactivatePreviousDeploysAsync(IUnitOfWork uow, Guid feedId, CancellationToken ct)
     {
@@ -554,6 +587,7 @@ public class DeployDataService : IDeployDataService
     {
         var (filterCode, functionCode) = await GetFeedCode(feed, ct);
         var resourceNamespace = await _resourceNamespaceResolver.ResolveForFeedAsync(feed.Id, ct);
+        var dataset = _datasets.RequireById(feed.DataType);
 
         var req = new FeedDeployRequest(
             Id: feed.Id.ToString(),
@@ -562,12 +596,12 @@ public class DeployDataService : IDeployDataService
             FilterCode: filterCode,
             FunctionCode: functionCode,
             OutputIds: feed.FeedOutputs.Select(x => x.OutputId.ToString()).ToList(),
-            FeedDataType: ConvertAtriaDataTypeToFeedDataType(feed.DataType),
             Type: string.IsNullOrEmpty(filterCode) ? FeedType.Passthrough : FeedType.Filtered,
             BlockDelay: feed.BlockDelay,
             ErrorHandling: (Contracts.Events.Feed.Enums.ErrorHandlingStrategy)(int)feed.ErrorHandling,
             EkvNamespace: resourceNamespace,
-            ResourceNamespace: resourceNamespace);
+            ResourceNamespace: resourceNamespace,
+            DatasetId: dataset.Name);
 
         await _feedEventPublisher.PublishFeedDeployAsync(req, ct);
     }

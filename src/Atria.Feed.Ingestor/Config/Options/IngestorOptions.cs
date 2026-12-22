@@ -16,9 +16,9 @@ public class IngestorOptions
 
     public int CatchUpBatchSize { get; set; } = 3;
 
-    public int WsInactivityTimeoutSec { get; set; } = 60;
+    public int HeadSignalInactivityTimeoutSec { get; set; } = 60;
 
-    public int WsReconnectDelaySec { get; set; } = 3;
+    public int HeadSignalReconnectDelaySec { get; set; } = 3;
 
     public IngestorHttpClientOptions HttpClient { get; set; } = new();
 }

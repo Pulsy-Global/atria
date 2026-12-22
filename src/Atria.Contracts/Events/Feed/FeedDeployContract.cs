@@ -9,7 +9,6 @@ public record FeedDeployRequest(
     string? FilterCode,
     string? FunctionCode,
     List<string>? OutputIds,
-    FeedDataType FeedDataType,
     FeedType Type,
     FilterLangKind FilterLangKind = FilterLangKind.JavaScript,
     FunctionLangKind FunctionLangKind = FunctionLangKind.JavaScript,
@@ -17,7 +16,8 @@ public record FeedDeployRequest(
     ulong? StartBlock = null,
     ErrorHandlingStrategy ErrorHandling = ErrorHandlingStrategy.StopOnError,
     string? EkvNamespace = null,
-    string? ResourceNamespace = null);
+    string? ResourceNamespace = null,
+    string? DatasetId = null);
 
 public sealed record FeedPauseRequest(
     string Id,

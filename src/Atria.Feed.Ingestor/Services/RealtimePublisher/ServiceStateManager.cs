@@ -1,7 +1,6 @@
-using Atria.Common.Models.Options;
-using Atria.Feed.Ingestor.ChainClients;
-using Atria.Feed.Ingestor.ChainClients.Interfaces;
+using Atria.Common.Networks;
 using Atria.Feed.Ingestor.Config.Options;
+using Atria.Feed.Ingestor.Interfaces;
 using Atria.Feed.Ingestor.Models;
 using Atria.Pipeline.Stores;
 using Microsoft.Extensions.Options;
@@ -10,16 +9,16 @@ namespace Atria.Feed.Ingestor.Services.RealtimePublisher;
 
 public class ServiceStateManager
 {
-    private readonly EvmClient _evmClient;
+    private readonly IChainBlockSource _blockSource;
     private readonly ChainStateStore _stateStore;
     private readonly NetworkOptions _chainOptions;
 
     public ServiceStateManager(
-        IClientFactory<EvmClient> evmClientFactory,
+        IChainBlockSource blockSource,
         IOptions<IngestorNetworkOptions> networksOptions,
         ChainStateStore stateStore)
     {
-        _evmClient = evmClientFactory.CreateClient();
+        _blockSource = blockSource;
         _stateStore = stateStore;
         _chainOptions = networksOptions.Value.NetworkOptions;
     }
@@ -27,7 +26,7 @@ public class ServiceStateManager
     public async Task<ServiceState> LoadCurrentStateAsync(CancellationToken ct = default)
     {
         var lastHead = await _stateStore.GetHeadAsync(_chainOptions.Id, ct);
-        var currentBlock = await _evmClient.GetLatestBlockNumberAsync(ct);
+        var currentBlock = await _blockSource.GetChainHeadAsync(ct);
 
         var lastProcessedBlock = lastHead ?? currentBlock - 1;
 

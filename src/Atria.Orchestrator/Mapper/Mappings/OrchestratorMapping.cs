@@ -14,7 +14,7 @@ public class OrchestratorMapping : IRegister
             .Map(dest => dest.Version, src => src.Version)
             .Map(dest => dest.Description, src => src.Description)
             .Map(dest => dest.NetworkId, src => src.Config.Source.NetworkId)
-            .Map(dest => dest.DataType, src => src.Config.Source.DataType)
+            .Ignore(dest => dest.DataType)
             .Map(dest => dest.FilterPath, src => src.Config.Runtime.Filter.Path)
             .Map(dest => dest.FunctionPath, src => src.Config.Runtime.Function.Path)
             .Map(

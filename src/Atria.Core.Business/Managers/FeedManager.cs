@@ -4,7 +4,10 @@ using Atria.Business.Services.DataServices.Interfaces;
 using Atria.Business.Services.Messaging.Interfaces;
 using Atria.Common.Exceptions;
 using Atria.Common.Models.Generic;
+using Atria.Common.NetworkFamilies.Models;
+using Atria.Common.NetworkFamilies.Registry;
 using Atria.Core.Business.Managers.Interfaces;
+using Atria.Core.Business.Mapper.Helpers;
 using Atria.Core.Business.Models.Dto.Feed;
 using Atria.Core.Data.Entities.Enums;
 using Atria.Core.Data.Entities.Feeds;
@@ -24,13 +27,18 @@ public class FeedManager(
     IFeedCursorStore feedCursorStore,
     IDeployDataService deployDataService,
     ChainStateStore chainStateStore,
+    IConfigManager configManager,
+    INetworkDatasetRegistry datasets,
+    FeedMappingHelper mapping,
     ILogger<FeedManager> logger,
     IMapper mapper)
     : BaseManager(logger, mapper), IFeedManager
 {
     public async Task<FeedDto> CreateFeedAsync(CreateFeedDto dto, CancellationToken ct)
     {
-        var entity = Mapper.Map<Feed>(dto);
+        var dataset = ValidateDataset(dto.NetworkId, dto.DataType);
+
+        var entity = mapping.ToEntity(dto, dataset);
         if (entity.Id == Guid.Empty)
         {
             entity.Id = Guid.CreateVersion7();
@@ -50,7 +58,7 @@ public class FeedManager(
 
         var createdEntity = await feedDataService.CreateFeedAsync(entity, ct, dto.OutputIds, dto.TagIds);
 
-        return Mapper.Map<FeedDto>(createdEntity);
+        return mapping.ToDto(createdEntity);
     }
 
     public async Task<FeedDto> UpdateFeedAsync(Guid id, UpdateFeedDto dto, CancellationToken ct)
@@ -58,8 +66,9 @@ public class FeedManager(
         var entity = await feedDataService.GetFeedByIdAsync(id, ct, x => x.FeedOutputs, x => x.FeedTags);
 
         var previousNetworkId = entity.NetworkId;
+        var dataset = ValidateDataset(dto.NetworkId, dto.DataType);
 
-        Mapper.Map(dto, entity);
+        mapping.ApplyDto(entity, dto, dataset);
 
         if (!string.IsNullOrEmpty(dto.FilterCode))
         {
@@ -98,7 +107,7 @@ public class FeedManager(
             await deployDataService.ExecuteDeploymentAsync(entity.Id, ct);
         }
 
-        var result = Mapper.Map<FeedDto>(updatedEntity);
+        var result = mapping.ToDto(updatedEntity);
 
         result.FilterCode = await feedDataService.GetFeedFileAsync(id, FeedFileType.Filter, ct);
         result.FunctionCode = await feedDataService.GetFeedFileAsync(id, FeedFileType.Function, ct);
@@ -108,11 +117,13 @@ public class FeedManager(
 
     public async Task<TestResultDto> TestFeedAsync(TestRequestDto dto, CancellationToken ct)
     {
-        var request = Mapper.Map<TestRequest>(dto);
+        ValidateDataset(dto.BlockchainId, dto.DataType);
+
+        var request = mapping.ToTestRequest(dto);
 
         var result = await deployDataService.TestFeedDeployAsync(request, ct);
 
-        return Mapper.Map<TestResultDto>(result);
+        return mapping.ToTestResultDto(result);
     }
 
     public async Task<FeedDto> GetFeedAsync(Guid id, CancellationToken ct)
@@ -124,7 +135,7 @@ public class FeedManager(
             x => x.FeedOutputs,
             x => x.CurrentDeploy!);
 
-        var dto = Mapper.Map<FeedDto>(entity);
+        var dto = mapping.ToDto(entity);
 
         dto.FilterCode = await feedDataService.GetFeedFileAsync(id, FeedFileType.Filter, ct);
         dto.FunctionCode = await feedDataService.GetFeedFileAsync(id, FeedFileType.Function, ct);
@@ -144,7 +155,8 @@ public class FeedManager(
         var mappedQuery = Mapper.MapQueryOptions<FeedDto, Feed>(queryOptions);
 
         var entities = await feedDataService.GetFeedsAsync(mappedQuery, ct);
-        return Mapper.Map<PagedList<FeedDto>>(entities);
+
+        return mapping.ToPage(entities);
     }
 
     public async Task StartFeedAsync(Guid id, bool resetCursor, CancellationToken ct)
@@ -171,7 +183,7 @@ public class FeedManager(
     public async Task<List<ResultDto>> GetResultsByFeedIdAsync(Guid feedId, int limit, CancellationToken ct)
     {
         var messages = await feedMessageService.GetFeedOutputsAsync(feedId, limit, ct);
-        return Mapper.Map<List<ResultDto>>(messages);
+        return mapping.ToResults(messages);
     }
 
     public async IAsyncEnumerable<ResultDto> StreamResultsByFeedIdAsync(
@@ -181,7 +193,7 @@ public class FeedManager(
     {
         await foreach (var msg in feedMessageService.StreamFeedOutputsAsync(feedId, afterSeq, ct))
         {
-            yield return Mapper.Map<ResultDto>(msg);
+            yield return mapping.ToResult(msg);
         }
     }
 
@@ -216,5 +228,12 @@ public class FeedManager(
 
             yield return results;
         }
+    }
+
+    private NetworkDataset ValidateDataset(string networkId, string? key)
+    {
+        configManager.ValidateDatasetForNetwork(networkId, key);
+
+        return datasets.RequireByKey(key!);
     }
 }

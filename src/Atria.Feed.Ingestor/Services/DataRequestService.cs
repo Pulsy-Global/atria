@@ -1,12 +1,10 @@
 using Atria.Common.Messaging.ServiceBus;
-using Atria.Common.Models.Options;
+using Atria.Common.Networks;
 using Atria.Contracts.Events.Feed;
-using Atria.Contracts.Events.Feed.Enums;
 using Atria.Contracts.Subjects.Feed;
-using Atria.Feed.Ingestor.ChainClients;
-using Atria.Feed.Ingestor.ChainClients.Interfaces;
-using Atria.Feed.Ingestor.ChainClients.Models;
 using Atria.Feed.Ingestor.Config.Options;
+using Atria.Feed.Ingestor.Interfaces;
+using Atria.Feed.Ingestor.Models;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -17,19 +15,21 @@ namespace Atria.Feed.Ingestor.Services;
 public class DataRequestService : BackgroundService
 {
     private readonly ILogger<DataRequestService> _logger;
-    private readonly EvmClient _evmClient;
+    private readonly IChainBlockSource _blockSource;
     private readonly NetworkOptions _chainOptions;
+    private readonly IReadOnlyList<string> _familyDatasetNames;
     private readonly IServiceBus _serviceBus;
 
     public DataRequestService(
         ILogger<DataRequestService> logger,
-        IClientFactory<EvmClient> evmClientFactory,
+        IChainBlockSource blockSource,
         IOptions<IngestorNetworkOptions> networksOptions,
         IServiceBus serviceBus)
     {
         _logger = logger;
-        _evmClient = evmClientFactory.CreateClient();
+        _blockSource = blockSource;
         _chainOptions = networksOptions.Value.NetworkOptions;
+        _familyDatasetNames = [.. networksOptions.Value.Datasets.Select(dataset => dataset.Name)];
         _serviceBus = serviceBus;
     }
 
@@ -46,7 +46,7 @@ public class DataRequestService : BackgroundService
             queueGroup: "test-data-workers",
             ct: ct))
         {
-            if (msg.Data?.DataType == null || string.IsNullOrEmpty(msg.Data.BlockNumber))
+            if (msg.Data is null || string.IsNullOrEmpty(msg.Data.BlockNumber))
             {
                 continue;
             }
@@ -59,53 +59,58 @@ public class DataRequestService : BackgroundService
 
             try
             {
-                await HandleTestRequest(msg.ReplyTo, msg.Data.DataType, msg.Data.BlockNumber, ct);
+                await HandleTestRequest(msg.ReplyTo, msg.Data, ct);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to handle test request for {DataType} on block {Block}", msg.Data.DataType, msg.Data.BlockNumber);
+                _logger.LogError(ex, "Failed to handle test request for {Dataset} on block {Block}", msg.Data.DatasetId ?? "unknown", msg.Data.BlockNumber);
             }
         }
     }
 
-    private async Task HandleTestRequest(string replyTo, FeedDataType dataType, string blockNumber, CancellationToken ct)
+    private bool TryResolveDataset(FeedDataRequest request, FetchedBlock block, out object? data)
+    {
+        data = null;
+
+        if (string.IsNullOrWhiteSpace(request.DatasetId)
+            || !_familyDatasetNames.Contains(request.DatasetId, StringComparer.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return block.Datasets.TryGetValue(request.DatasetId, out data);
+    }
+
+    private async Task HandleTestRequest(string replyTo, FeedDataRequest request, CancellationToken ct)
     {
         var chain = _chainOptions.Id;
+        var requested = request.DatasetId ?? "unknown";
 
         try
         {
-            var targetBlock = BigInteger.Parse(blockNumber);
-            var blockData = await _evmClient.GetByBlockNumberAsync(targetBlock, ct);
-            var data = ExtractDataByType(dataType, blockData);
+            var targetBlock = BigInteger.Parse(request.BlockNumber);
 
-            if (data != null)
+            // Live mode matches the previous plain GetByBlockNumberAsync path:
+            // test requests never needed reorg/cache-busting headers.
+            var block = await _blockSource.FetchBlockAsync(targetBlock, BlockFetchMode.Live, ct);
+
+            if (TryResolveDataset(request, block, out var data))
             {
                 await SendResponseAsync(replyTo, data, null, ct);
             }
             else
             {
-                var errorMessage = $"Unsupported FeedDataType: {dataType}";
+                var errorMessage = $"Unsupported dataset: {requested}";
                 _logger.LogWarning(errorMessage);
                 await SendResponseAsync(replyTo, null, errorMessage, ct);
             }
         }
         catch (Exception ex)
         {
-            var errorMessage = $"Failed to handle test request for {dataType} on block {blockNumber} for {chain}: {ex.Message}";
+            var errorMessage = $"Failed to handle test request for {requested} on block {request.BlockNumber} for {chain}: {ex.Message}";
             _logger.LogError(ex, errorMessage);
             await SendResponseAsync(replyTo, null, errorMessage, ct);
         }
-    }
-
-    private object? ExtractDataByType(FeedDataType dataType, BlockData blockData)
-    {
-        return dataType switch
-        {
-            FeedDataType.Transactions => blockData.Block,
-            FeedDataType.Logs => blockData.Logs,
-            FeedDataType.Traces => blockData.Traces,
-            _ => null
-        };
     }
 
     private async Task SendResponseAsync(string replyTo, object? data, string? error = null, CancellationToken ct = default)

@@ -1,12 +1,10 @@
-using Atria.Core.Data.Entities.Enums;
-
 namespace Atria.Business.Models;
 
 public class TestRequest
 {
     public string BlockchainId { get; set; }
 
-    public AtriaDataType DataType { get; set; }
+    public string DataType { get; set; }
 
     public string BlockNumber { get; set; }
 

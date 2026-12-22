@@ -24,8 +24,14 @@
                     (selectionChange)="onNetworkChange($event.value)">
                     <mat-option
                         *ngFor="let network of data.networks"
-                        [value]="network.title">
+                        [value]="network.title"
+                        [disabled]="!isNetworkSupported(network)">
                         {{ network.title }}
+                        <span
+                            *ngIf="!isNetworkSupported(network)"
+                            class="text-xs text-secondary">
+                            — no datasets
+                        </span>
                     </mat-option>
                 </mat-select>
             </mat-form-field>
@@ -37,8 +43,14 @@
                     (selectionChange)="onEnvironmentChange($event.value)">
                     <mat-option
                         *ngFor="let environment of data.environments"
-                        [value]="environment.id">
+                        [value]="environment.id"
+                        [disabled]="!isEnvironmentSupported(environment)">
                         {{ environment.title }}
+                        <span
+                            *ngIf="!isEnvironmentSupported(environment)"
+                            class="text-xs text-secondary">
+                            — no datasets
+                        </span>
                     </mat-option>
                 </mat-select>
             </mat-form-field>
@@ -52,12 +64,26 @@
                         {{ option.label }}
                     </mat-option>
                 </mat-select>
+                <mat-hint *ngIf="!hasDatasets()">
+                    This environment declares no datasets
+                </mat-hint>
             </mat-form-field>
         </div>
     </div>
 
     <div class="flex flex-row justify-end items-center mt-4">
         <button mat-button (click)="onClose()">Cancel</button>
-        <button mat-raised-button color="primary" (click)="onClose()">Done</button>
+        <span
+            *ngIf="!hasDatasets()"
+            class="text-xs text-secondary mr-3">
+            Select an environment with datasets
+        </span>
+        <button
+            mat-raised-button
+            color="primary"
+            [disabled]="!hasDatasets()"
+            (click)="onClose()">
+            Done
+        </button>
     </div>
 </div>

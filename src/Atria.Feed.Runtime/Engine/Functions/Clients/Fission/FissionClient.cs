@@ -8,6 +8,7 @@ using Atria.Feed.Runtime.Engine.Functions.Options;
 using k8s;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Atria.Feed.Runtime.Engine.Functions.Clients.Fission;
 
@@ -186,6 +187,35 @@ public class FissionClient : IFissionClient
         throw new TimeoutException($"Function '{deployment.Name}' not ready after {timeout.TotalSeconds} seconds");
     }
 
+    private static bool IsValidDeployment(
+        FissionFunctionDeployment deployment,
+        [NotNullWhen(false)] out string? error,
+        out string parameter)
+    {
+        parameter = nameof(deployment);
+
+        if (string.IsNullOrWhiteSpace(deployment.Name))
+        {
+            error = "Deployment name cannot be null or empty";
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(deployment.Environment))
+        {
+            error = "Deployment environment cannot be null or empty";
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(deployment.Code))
+        {
+            error = "Deployment code cannot be null or empty";
+            return false;
+        }
+
+        error = null;
+        return true;
+    }
+
     private async Task CreatePackageAndFunctionAsync(FissionFunctionDeployment deployment, CancellationToken ct)
     {
         await _kubernetesService.CreatePackageAsync(deployment, _options.FunctionsNamespace, ct);
@@ -194,37 +224,42 @@ public class FissionClient : IFissionClient
 
     private void ValidateDeployment(FissionFunctionDeployment deployment)
     {
-        if (deployment == null)
-        {
-            throw new ArgumentNullException(nameof(deployment));
-        }
+        ArgumentNullException.ThrowIfNull(deployment);
 
-        if (string.IsNullOrWhiteSpace(deployment.Name))
+        if (!IsValidDeployment(deployment, out var error, out var parameter))
         {
-            throw new ArgumentException("Deployment name cannot be null or empty", nameof(deployment));
-        }
-
-        if (string.IsNullOrWhiteSpace(deployment.Environment))
-        {
-            throw new ArgumentException("Deployment environment cannot be null or empty", nameof(deployment));
-        }
-
-        if (string.IsNullOrWhiteSpace(deployment.Code))
-        {
-            throw new ArgumentException("Deployment code cannot be null or empty", nameof(deployment));
+            throw new ArgumentException(error, parameter);
         }
     }
 
     private void ValidateOptions()
     {
+        if (!IsValidOptions(out var error, out var parameter))
+        {
+            throw new ArgumentException(error, parameter);
+        }
+    }
+
+    private bool IsValidOptions(
+        [NotNullWhen(false)] out string? error,
+        out string parameter)
+    {
         if (string.IsNullOrWhiteSpace(_options.BaseUrl))
         {
-            throw new ArgumentException("BaseUrl cannot be null or empty", nameof(_options.BaseUrl));
+            parameter = nameof(_options.BaseUrl);
+            error = "BaseUrl cannot be null or empty";
+            return false;
         }
 
         if (string.IsNullOrWhiteSpace(_options.FunctionsNamespace))
         {
-            throw new ArgumentException("FunctionsNamespace cannot be null or empty", nameof(_options.FunctionsNamespace));
+            parameter = nameof(_options.FunctionsNamespace);
+            error = "FunctionsNamespace cannot be null or empty";
+            return false;
         }
+
+        parameter = string.Empty;
+        error = null;
+        return true;
     }
 }

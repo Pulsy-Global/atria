@@ -69,6 +69,7 @@ public sealed class FeedTestService : BackgroundService
         string? replyTo = msg.ReplyTo;
         var request = msg.Data;
         var feedId = request?.DeployRequest?.Id;
+        var datasetId = request?.DeployRequest?.DatasetId;
         var sw = Stopwatch.StartNew();
 
         _logger.LogInformation("Test request {FeedId} received", feedId);
@@ -79,14 +80,20 @@ public sealed class FeedTestService : BackgroundService
 
         try
         {
-            if (request != null && request.DeployRequest != null)
+            if (string.IsNullOrWhiteSpace(datasetId))
+            {
+                _logger.LogError("Test request {FeedId} carries no dataset id", feedId);
+
+                resp = new FeedTestResponse(ServerError: "Deploy request carries no dataset id.");
+            }
+            else if (request != null && request.DeployRequest != null)
             {
                 var feedRuntime = new FeedRuntime
                 {
                     Id = request.DeployRequest.Id,
                     DeployId = request.DeployRequest.DeployId,
                     ChainId = request.DeployRequest.ChainId,
-                    DataType = request.DeployRequest.FeedDataType,
+                    DatasetId = request.DeployRequest.DatasetId,
                     FilterLangKind = request.DeployRequest.FilterLangKind,
                     FunctionLangKind = request.DeployRequest.FunctionLangKind,
                     FilterCode = request.DeployRequest.FilterCode,
@@ -97,19 +104,20 @@ public sealed class FeedTestService : BackgroundService
                     ResourceNamespace = request.DeployRequest.ResourceNamespace ?? request.DeployRequest.EkvNamespace,
                 };
 
-                var dataType = feedRuntime.DataType.ToString().ToLowerInvariant();
                 var blockNumber = BigInteger.Parse(request.BlockNumber);
 
                 var blockData = await _blockProvider.GetBlockAsync<object>(
                     feedRuntime.ChainId,
-                    dataType,
+                    datasetId,
                     blockNumber,
                     requestCt);
 
                 if (blockData == null)
                 {
                     var dataSubject = FeedSubjects.System.TestData(feedRuntime.ChainId);
-                    var dataRequest = new FeedDataRequest(request.DeployRequest.FeedDataType, request.BlockNumber);
+                    var dataRequest = new FeedDataRequest(
+                        request.BlockNumber,
+                        request.DeployRequest.DatasetId);
 
                     var dataResponse = await _requestClient.SendAsync<FeedDataRequest, FeedDataResponse>(
                         dataSubject,

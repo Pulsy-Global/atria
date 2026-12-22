@@ -21,7 +21,7 @@ import { openCursorResetConfirm, isCursorBehindTailError } from '../../shared/mo
 import { FilterModalComponent } from '../../shared/modals/filter/filter-modal.component';
 import { Subject, takeUntil, distinctUntilChanged, combineLatest, timer, interval, filter, finalize } from 'rxjs';
 import { FuseLoadingService } from 'fuse/services/loading';
-import { Feed, FeedStatus, AtriaDataType, Network, Tag } from '../../api/api.client';
+import { Feed, FeedStatus, Network, Tag } from '../../api/api.client';
 import type { FeedErrorInfo } from '../../api/api.client';
 import { TableState, PaginationState } from '../../shared/table/table.types';
 import { SearchBarComponent } from '../../shared/core/search/search.component'
@@ -392,7 +392,7 @@ export class FeedTableComponent implements OnInit, OnDestroy {
         return value == null ? '-' : new Intl.NumberFormat().format(value);
     }
 
-    getDataTypeColor(dataType: AtriaDataType): string {
+    getDataTypeColor(dataType: string): string {
         return DATA_TYPE_CONFIG.getDataTypeColor(dataType);
     }
 
@@ -468,7 +468,7 @@ export class FeedTableComponent implements OnInit, OnDestroy {
             case 'status':
                 return STATUS_CONFIG.getStatuses();
             case 'dataType':
-                return DATA_TYPE_CONFIG.getDataTypes();
+                return DATA_TYPE_CONFIG.getAllDataTypes();
             case 'networkId':
                 return this._getNetworkOptions();
             default:

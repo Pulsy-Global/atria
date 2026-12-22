@@ -14,6 +14,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { EnumOption } from 'shared/modals/filter/filter-modal.types';
 import { Environment, Network } from '../../../../../api/api.client';
 import { DATA_TYPE_CONFIG } from '../../../../../shared/config/data-type.config';
+import { STRING_EMPTY } from '../../../../../shared/core/constants/common.constants';
 
 export interface FeedSourcePickerModalData {
     feedForm: FormGroup;
@@ -50,6 +51,20 @@ export class FeedSourcePickerModalComponent {
         this.dialogRef.close();
     }
 
+    isNetworkSupported(network: Network): boolean {
+        return (network.environments ?? []).some((environment) =>
+            this.isEnvironmentSupported(environment)
+        );
+    }
+
+    isEnvironmentSupported(environment: Environment): boolean {
+        return DATA_TYPE_CONFIG.isSupported(environment.availableDatasets);
+    }
+
+    hasDatasets(): boolean {
+        return this.data.dataTypeOptions.length > 0;
+    }
+
     onNetworkChange(value: string): void {
         const selectedNetwork = this.data.networks.find(
             (n) => n.title === value
@@ -57,10 +72,20 @@ export class FeedSourcePickerModalComponent {
         this.data.environments = selectedNetwork?.environments || [];
         this.data.onNetworkChange?.(value);
 
-        if (this.data.environments.length > 0) {
-            const firstEnvironment = this.data.environments[0];
-            this.data.feedForm.patchValue({ environment: firstEnvironment.id });
-            this.updateDataTypeOptions(firstEnvironment);
+        const environment =
+            this.data.environments.find((item) =>
+                this.isEnvironmentSupported(item)
+            ) ?? null;
+
+        if (environment) {
+            this.data.feedForm.patchValue({ environment: environment.id });
+            this.updateDataTypeOptions(environment);
+        } else {
+            this.data.feedForm.patchValue({
+                environment: STRING_EMPTY,
+                dataset: null,
+            });
+            this.data.dataTypeOptions = [];
         }
     }
 
@@ -81,9 +106,9 @@ export class FeedSourcePickerModalComponent {
             (opt) => opt.value === currentDataset
         );
 
-        if (!isAvailable && this.data.dataTypeOptions.length > 0) {
+        if (!isAvailable) {
             this.data.feedForm.patchValue({
-                dataset: this.data.dataTypeOptions[0].value,
+                dataset: this.data.dataTypeOptions[0]?.value ?? null,
             });
         }
     }

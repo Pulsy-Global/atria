@@ -1,5 +1,3 @@
-using Atria.Contracts.Events.Feed.Enums;
-
 namespace Atria.Contracts.Events.Feed;
 
 public sealed record FeedTestRequest(
@@ -20,8 +18,8 @@ public sealed record FilterErrorData(
     int? Column = 0);
 
 public sealed record FeedDataRequest(
-    FeedDataType DataType,
-    string BlockNumber);
+    string BlockNumber,
+    string? DatasetId = null);
 
 public sealed record FeedDataResponse(
     bool Success,

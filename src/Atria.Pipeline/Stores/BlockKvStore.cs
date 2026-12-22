@@ -1,21 +1,15 @@
 using Atria.Common.Messaging.Core;
-using Atria.Contracts.Events.Feed.Enums;
 using Atria.Pipeline.Models;
 using Atria.Pipeline.Options;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NATS.Client.KeyValueStore;
 using System.Numerics;
-using BlockchainContracts = Atria.Contracts.Subjects.Blockchain.Blockchain;
 
 namespace Atria.Pipeline.Stores;
 
 public sealed class BlockKvStore
 {
-    private static readonly string[] DataTypes = Enum.GetValues<FeedDataType>()
-        .Select(BlockchainContracts.DataTypes.FromFeedDataType)
-        .ToArray();
-
     private readonly NatsConnectionManager _connectionManager;
     private readonly BlockProviderOptions _options;
     private readonly MessagingKVConfig _defaultBlocksConfig;
@@ -105,11 +99,15 @@ public sealed class BlockKvStore
         }
     }
 
-    public async Task DeleteBlockAsync(string chainId, BigInteger blockNumber, CancellationToken ct)
+    public async Task DeleteBlockAsync(
+        string chainId,
+        BigInteger blockNumber,
+        IReadOnlyCollection<string> dataTypeIds,
+        CancellationToken ct)
     {
         var store = await GetStoreAsync(chainId, ct);
 
-        foreach (var dataType in DataTypes)
+        foreach (var dataType in dataTypeIds)
         {
             var key = FormatKey(dataType, blockNumber);
             try

@@ -52,9 +52,22 @@ public sealed class FeedBlockProcessor
     {
         var feedId = feed.FeedRuntime.Id;
         var chainId = feed.FeedRuntime.ChainId;
-        var dataType = feed.FeedRuntime.DataType.ToString().ToLowerInvariant();
+        var dataType = feed.FeedRuntime.DatasetId;
         var blockDelay = feed.FeedRuntime.BlockDelay;
         var metricScope = BusinessMetricScope.Create(feed.FeedRuntime.ResourceNamespace, feedId);
+
+        if (string.IsNullOrWhiteSpace(dataType))
+        {
+            _logger.LogError("Feed {FeedId} carries no dataset id, pausing", feedId);
+
+            await PublishPauseEventAsync(
+                feedId,
+                feed.FeedRuntime.DeployId,
+                FeedPauseSource.Runtime,
+                "Feed was deployed without a dataset id.",
+                ct);
+            return;
+        }
 
         var cursor = await _cursorStore.GetAsync(feedId, ct);
 

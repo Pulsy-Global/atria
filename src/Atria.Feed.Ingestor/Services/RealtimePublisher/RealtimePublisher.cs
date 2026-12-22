@@ -1,10 +1,10 @@
 using Atria.Common.Messaging.ServiceBus;
-using Atria.Common.Models.Options;
+using Atria.Common.Networks;
 using Atria.Contracts.Events.Blockchain;
 using Atria.Contracts.Subjects.Blockchain;
-using Atria.Feed.Ingestor.ChainClients;
-using Atria.Feed.Ingestor.ChainClients.Interfaces;
 using Atria.Feed.Ingestor.Config.Options;
+using Atria.Feed.Ingestor.Interfaces;
+using Atria.Feed.Ingestor.Models;
 using Atria.Feed.Ingestor.Observability;
 using Atria.Pipeline.Stores;
 using Microsoft.Extensions.Hosting;
@@ -21,8 +21,8 @@ public class RealtimePublisher : BackgroundService
     private readonly Channel<bool> _newBlockSignal = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
     private readonly ILogger<RealtimePublisher> _logger;
     private readonly IServiceBus _serviceBus;
-    private readonly EvmClient _evmClient;
-    private readonly IEvmWebSocketClient _wsClient;
+    private readonly IChainBlockSource _blockSource;
+    private readonly IReadOnlyList<IHeadSignalSource> _headSignals;
     private readonly ChainStateStore _stateStore;
     private readonly NetworkOptions _chainOptions;
     private readonly IngestorOptions _ingestorOptions;
@@ -33,8 +33,8 @@ public class RealtimePublisher : BackgroundService
     public RealtimePublisher(
         ILogger<RealtimePublisher> logger,
         IServiceBus serviceBus,
-        IClientFactory<EvmClient> evmClientFactory,
-        IEvmWebSocketClient wsClient,
+        IChainBlockSource blockSource,
+        IEnumerable<IHeadSignalSource> headSignals,
         IOptions<IngestorOptions> ingestorOptions,
         IOptions<IngestorNetworkOptions> networksOptions,
         ChainStateStore stateStore,
@@ -44,14 +44,14 @@ public class RealtimePublisher : BackgroundService
     {
         _logger = logger;
         _serviceBus = serviceBus;
-        _wsClient = wsClient;
+        _blockSource = blockSource;
+        _headSignals = headSignals.ToList();
         _chainOptions = networksOptions.Value.NetworkOptions;
         _ingestorOptions = ingestorOptions.Value;
         _stateStore = stateStore;
         _blockProcessor = blockProcessor;
         _stateManager = stateManager;
         _metrics = metrics;
-        _evmClient = evmClientFactory.CreateClient();
     }
 
     protected override async Task ExecuteAsync(CancellationToken ct)
@@ -62,9 +62,9 @@ public class RealtimePublisher : BackgroundService
             return;
         }
 
-        if (string.IsNullOrEmpty(_chainOptions.NodeWsUrl))
+        if (_headSignals.Count == 0)
         {
-            _logger.LogWarning("No WebSocket URL configured for {Chain}, using polling only", _chainOptions.Id);
+            _logger.LogInformation("No head signal sources for {Chain}, using polling only", _chainOptions.Id);
             await RunProcessingLoopAsync(ct);
         }
         else
@@ -72,12 +72,12 @@ public class RealtimePublisher : BackgroundService
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
 
             var processingTask = RunProcessingLoopAsync(cts.Token);
-            var wsTask = RunWebSocketLoopAsync(cts.Token);
+            var signalTask = RunHeadSignalsLoopAsync(cts.Token);
 
-            await Task.WhenAny(processingTask, wsTask);
+            await Task.WhenAny(processingTask, signalTask);
             await cts.CancelAsync();
 
-            await Task.WhenAll(processingTask, wsTask);
+            await Task.WhenAll(processingTask, signalTask);
         }
     }
 
@@ -105,95 +105,94 @@ public class RealtimePublisher : BackgroundService
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
-                _logger.LogWarning("No WS signal, polling for {Chain}", _chainOptions.Id);
+                _logger.LogWarning("No head signal received, polling for {Chain}", _chainOptions.Id);
             }
         }
     }
 
-    private async Task RunWebSocketLoopAsync(CancellationToken ct)
+    private async Task RunHeadSignalsLoopAsync(CancellationToken ct)
     {
-        var inactivityTimeout = TimeSpan.FromSeconds(_ingestorOptions.WsInactivityTimeoutSec);
+        await Task.WhenAll(_headSignals.Select(signal => RunHeadSignalLoopAsync(signal, ct)));
+    }
+
+    private async Task RunHeadSignalLoopAsync(IHeadSignalSource signalSource, CancellationToken ct)
+    {
+        var inactivityTimeout = TimeSpan.FromSeconds(_ingestorOptions.HeadSignalInactivityTimeoutSec);
 
         while (!ct.IsCancellationRequested)
         {
             try
             {
-                await _wsClient.ListenAsync(_newBlockSignal.Writer, inactivityTimeout, ct);
+                await signalSource.ListenAsync(_newBlockSignal.Writer, inactivityTimeout, ct);
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
-                _metrics.RecordWebSocketEvent("timeout");
-                _logger.LogWarning("WS inactivity timeout for {Chain}, reconnecting...", _chainOptions.Id);
+                _metrics.RecordHeadSignalEvent("timeout");
+                _logger.LogWarning("Head signal inactivity timeout for {Chain}, reconnecting...", _chainOptions.Id);
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
-                _metrics.RecordWebSocketEvent("error");
-                _logger.LogWarning(ex, "WS disconnected for {Chain}, reconnecting...", _chainOptions.Id);
+                _metrics.RecordHeadSignalEvent("error");
+                _logger.LogWarning(ex, "Head signal disconnected for {Chain}, reconnecting...", _chainOptions.Id);
 
-                await Task.Delay(TimeSpan.FromSeconds(_ingestorOptions.WsReconnectDelaySec), ct);
+                await Task.Delay(TimeSpan.FromSeconds(_ingestorOptions.HeadSignalReconnectDelaySec), ct);
             }
         }
     }
 
     private async Task<BigInteger> ProcessPendingBlocksAsync(BigInteger lastProcessed, CancellationToken ct)
     {
-        var chainHead = await _evmClient.GetLatestBlockNumberAsync(ct);
+        var chainHead = await _blockSource.GetChainHeadAsync(ct);
         _metrics.SetChainHead(chainHead);
-        IDisposable? reorgScope = null;
 
-        try
+        var mode = BlockFetchMode.Live;
+
+        while (lastProcessed < chainHead && !ct.IsCancellationRequested)
         {
-            while (lastProcessed < chainHead && !ct.IsCancellationRequested)
-            {
-                var gap = (int)(chainHead - lastProcessed);
-                var batchSize = Math.Min(gap, _ingestorOptions.CatchUpBatchSize);
+            var gap = (int)(chainHead - lastProcessed);
+            var batchSize = Math.Min(gap, _ingestorOptions.CatchUpBatchSize);
 
-                if (batchSize <= 1)
+            if (batchSize <= 1)
+            {
+                var block = await _blockSource.FetchBlockAsync(lastProcessed + 1, mode, ct);
+                var result = await ProcessFetchedBlockAsync(lastProcessed + 1, lastProcessed, block, ct);
+
+                if (result.RequiresRewind)
                 {
-                    var blockData = await _evmClient.GetByBlockNumberAsync(lastProcessed + 1, ct);
-                    var result = await ProcessFetchedBlockAsync(lastProcessed + 1, lastProcessed, blockData, ct);
+                    lastProcessed = result.RewindTo;
+                    mode = BlockFetchMode.ReorgScan;
+                    continue;
+                }
+
+                lastProcessed++;
+                _metrics.SetLastProcessed(lastProcessed);
+            }
+            else
+            {
+                var fetchTasks = Enumerable.Range(1, batchSize)
+                    .Select(i => _blockSource.FetchBlockAsync(lastProcessed + i, mode, ct))
+                    .ToList();
+
+                var blocks = await Task.WhenAll(fetchTasks);
+                var batchStart = lastProcessed;
+
+                for (var i = 0; i < blocks.Length; i++)
+                {
+                    var blockNumber = batchStart + i + 1;
+                    var prevBlock = batchStart + i;
+                    var result = await ProcessFetchedBlockAsync(blockNumber, prevBlock, blocks[i], ct);
 
                     if (result.RequiresRewind)
                     {
                         lastProcessed = result.RewindTo;
-                        reorgScope ??= ReorgContext.Activate();
-                        continue;
+                        mode = BlockFetchMode.ReorgScan;
+                        break;
                     }
 
-                    lastProcessed++;
+                    lastProcessed = blockNumber;
                     _metrics.SetLastProcessed(lastProcessed);
                 }
-                else
-                {
-                    var fetchTasks = Enumerable.Range(1, batchSize)
-                        .Select(i => _evmClient.GetByBlockNumberAsync(lastProcessed + i, ct))
-                        .ToList();
-
-                    var blocks = await Task.WhenAll(fetchTasks);
-                    var batchStart = lastProcessed;
-
-                    for (var i = 0; i < blocks.Length; i++)
-                    {
-                        var blockNumber = batchStart + i + 1;
-                        var prevBlock = batchStart + i;
-                        var result = await ProcessFetchedBlockAsync(blockNumber, prevBlock, blocks[i], ct);
-
-                        if (result.RequiresRewind)
-                        {
-                            lastProcessed = result.RewindTo;
-                            reorgScope ??= ReorgContext.Activate();
-                            break;
-                        }
-
-                        lastProcessed = blockNumber;
-                        _metrics.SetLastProcessed(lastProcessed);
-                    }
-                }
             }
-        }
-        finally
-        {
-            reorgScope?.Dispose();
         }
 
         return lastProcessed;
@@ -202,11 +201,11 @@ public class RealtimePublisher : BackgroundService
     private async Task<(bool RequiresRewind, BigInteger RewindTo)> ProcessFetchedBlockAsync(
         BigInteger nextBlock,
         BigInteger lastProcessed,
-        ChainClients.Models.BlockData blockData,
+        FetchedBlock block,
         CancellationToken ct)
     {
-        var currentHash = blockData.Block.Block.Hash;
-        var parentHash = blockData.Block.Block.ParentHash;
+        var currentHash = block.Ref.Hash;
+        var parentHash = block.Ref.ParentHash;
 
         if (nextBlock > 0)
         {
@@ -221,7 +220,7 @@ public class RealtimePublisher : BackgroundService
 
         if (savedHash == null)
         {
-            await ProcessBlockAsync(blockData, nextBlock, isReorg: false, ct);
+            await ProcessBlockAsync(block, nextBlock, isReorg: false, ct);
         }
         else if (currentHash == savedHash)
         {
@@ -230,7 +229,7 @@ public class RealtimePublisher : BackgroundService
         }
         else
         {
-            await ProcessBlockAsync(blockData, nextBlock, isReorg: true, ct);
+            await ProcessBlockAsync(block, nextBlock, isReorg: true, ct);
         }
 
         return (false, BigInteger.Zero);
@@ -282,14 +281,12 @@ public class RealtimePublisher : BackgroundService
 
     private async Task<BigInteger> RewindToCommonAncestorAsync(BigInteger from, CancellationToken ct)
     {
-        using var rewindScope = ReorgContext.Activate();
-
         for (var i = from; i > from - _ingestorOptions.MaxReorgDepth && i >= 0; i--)
         {
-            var block = await _evmClient.GetByBlockNumberAsync(i, ct);
+            var block = await _blockSource.FetchBlockAsync(i, BlockFetchMode.ReorgScan, ct);
             var savedHash = await _stateStore.GetBlockHashAsync(_chainOptions.Id, i, ct);
 
-            if (savedHash != null && block.Block.Block.Hash == savedHash)
+            if (savedHash != null && block.Ref.Hash == savedHash)
             {
                 _logger.LogWarning(
                     "Reorg detected for {Chain}, rewinding from {From} to ancestor {Ancestor}",
@@ -305,7 +302,7 @@ public class RealtimePublisher : BackgroundService
     }
 
     private async Task ProcessBlockAsync(
-        ChainClients.Models.BlockData blockData,
+        FetchedBlock block,
         BigInteger blockNumber,
         bool isReorg,
         CancellationToken ct)
@@ -317,7 +314,7 @@ public class RealtimePublisher : BackgroundService
         try
         {
             await _blockProcessor.ExecuteWithRetryAsync(
-                () => _blockProcessor.StoreBlockAsync(blockNumber, blockData, isReorg, ct),
+                () => _blockProcessor.StoreBlockAsync(block, isReorg, ct),
                 $"Process block {blockNumber}",
                 ct);
 

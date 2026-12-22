@@ -1,0 +1,25 @@
+{
+  "NetworkFamilies": {
+    "EVM": {
+      "DataTypes": {
+        "BlockWithTransactions": {
+          "Id": 100,
+          "Name": "transactions",
+          "Label": "Blocks with Transactions"
+        },
+        "BlockWithLogs": {
+          "Id": 200,
+          "Name": "logs",
+          "Label": "Blocks with Logs"
+        },
+        "BlockWithTraces": {
+          "Id": 300,
+          "Name": "traces",
+          "Label": "Blocks with Traces",
+          "RequiresDebug": true
+        }
+      },
+      "Disabled": false
+    }
+  }
+}

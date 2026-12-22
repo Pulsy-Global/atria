@@ -1,4 +1,3 @@
-import { AtriaDataType } from '../../api/api.client';
 import { TabConfig, TabType } from './feed.types';
 
 const FEED_NAME_ADJECTIVES = [
@@ -314,8 +313,8 @@ export const FEED_TAB_CONFIGS: Record<TabType, TabConfig> = {
     },
 };
 
-export const FILTER_TEMPLATES: Record<AtriaDataType, string> = {
-    [AtriaDataType.BlockWithTransactions]: `function main(stream) {
+export const FILTER_TEMPLATES: Record<string, string> = {
+    'BlockWithTransactions': `function main(stream) {
   // Filter block transactions based on your criteria
   const txs = stream.block.transactions || [];
 
@@ -337,7 +336,7 @@ export const FILTER_TEMPLATES: Record<AtriaDataType, string> = {
     ethTransfers
   };
 }`,
-    [AtriaDataType.BlockWithLogs]: `const ethers = require("ethers");
+    'BlockWithLogs': `const ethers = require("ethers");
 
 function main(stream) {
   // Filter block logs based on your criteria
@@ -367,22 +366,22 @@ function main(stream) {
     transfers: stream.logs?.filter(l => l.topics?.at(0)?.toLowerCase() === topic).map(parse) || []
   };
 }`,
-    [AtriaDataType.BlockWithTraces]: `function main(stream) {
+    'BlockWithTraces': `function main(stream) {
     // Filter debug traces based on your criteria
     return stream.metadata;
 }`,
 };
 
-export const FUNCTION_TEMPLATES: Record<AtriaDataType, string> = {
-    [AtriaDataType.BlockWithTransactions]: `function main(stream) {
+export const FUNCTION_TEMPLATES: Record<string, string> = {
+    'BlockWithTransactions': `function main(stream) {
     // Transform block data
      return stream;
 }`,
-    [AtriaDataType.BlockWithLogs]: `function main(stream) {
+    'BlockWithLogs': `function main(stream) {
     // Transform block with logs
     return stream;
 }`,
-    [AtriaDataType.BlockWithTraces]: `function main(stream) {
+    'BlockWithTraces': `function main(stream) {
     // Transform debug trace data
     return stream;
 }`,

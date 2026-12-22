@@ -59,6 +59,14 @@ public sealed class FeedRuntimeService : BackgroundService
         {
             try
             {
+                if (string.IsNullOrWhiteSpace(request.DatasetId))
+                {
+                    _logger.LogError(
+                        "Feed deploy rejected: {FeedId} carries no dataset id",
+                        request.Id);
+                    continue;
+                }
+
                 var feedLock = _lifecycle.GetFeedLock(request.Id);
                 await feedLock.WaitAsync(ct);
                 try
@@ -68,7 +76,7 @@ public sealed class FeedRuntimeService : BackgroundService
                         Id = request.Id,
                         DeployId = request.DeployId,
                         ChainId = request.ChainId,
-                        DataType = request.FeedDataType,
+                        DatasetId = request.DatasetId,
                         FilterLangKind = request.FilterLangKind,
                         FunctionLangKind = request.FunctionLangKind,
                         FilterCode = request.FilterCode,

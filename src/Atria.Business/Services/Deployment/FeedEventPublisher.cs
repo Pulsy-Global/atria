@@ -1,8 +1,10 @@
+using Atria.Business.Extensions;
 using Atria.Business.Models;
 using Atria.Business.Services.Deployment.Interfaces;
 using Atria.Business.Services.Namespaces.Interfaces;
 using Atria.Common.Messaging.RequestReply;
 using Atria.Common.Messaging.ServiceBus;
+using Atria.Common.NetworkFamilies.Registry;
 using Atria.Contracts.Events.Feed;
 using Atria.Contracts.Events.Feed.Enums;
 using Atria.Contracts.Subjects.Feed;
@@ -14,28 +16,36 @@ public class FeedEventPublisher : IFeedEventPublisher
     private readonly IServiceBus _serviceBus;
     private readonly IRequestClient _requestClient;
     private readonly IResourceNamespaceResolver _resourceNamespaceResolver;
+    private readonly INetworkDatasetRegistry _datasets;
 
-    public FeedEventPublisher(IServiceBus serviceBus, IRequestClient requestClient, IResourceNamespaceResolver resourceNamespaceResolver)
+    public FeedEventPublisher(
+        IServiceBus serviceBus,
+        IRequestClient requestClient,
+        IResourceNamespaceResolver resourceNamespaceResolver,
+        INetworkDatasetRegistry datasets)
     {
         _serviceBus = serviceBus;
         _requestClient = requestClient;
         _resourceNamespaceResolver = resourceNamespaceResolver;
+        _datasets = datasets;
     }
 
-    public async Task<TestResult> ExecuteFeedTestAsync(TestRequest request, FeedDataType dataType, CancellationToken ct = default)
+    public async Task<TestResult> ExecuteFeedTestAsync(TestRequest request, CancellationToken ct = default)
     {
         var resourceNamespace = _resourceNamespaceResolver.Resolve();
+        var dataset = _datasets.RequireByKey(request.DataType);
+
         var deployRequest = new FeedDeployRequest(
             Id: Guid.NewGuid().ToString(),
             DeployId: Guid.NewGuid().ToString(),
             ChainId: request.BlockchainId,
-            FeedDataType: dataType,
             FilterCode: request.FilterCode,
             FunctionCode: request.FunctionCode,
             OutputIds: request.OutputsIds,
             Type: string.IsNullOrEmpty(request.FilterCode) ? FeedType.Passthrough : FeedType.Filtered,
             EkvNamespace: resourceNamespace,
-            ResourceNamespace: resourceNamespace);
+            ResourceNamespace: resourceNamespace,
+            DatasetId: dataset.Name);
 
         var req = new FeedTestRequest(
             DeployRequest: deployRequest,

@@ -20,7 +20,9 @@ public class CreateFeedDto
     [MaxLength(50)]
     public string NetworkId { get; set; }
 
-    public AtriaDataType DataType { get; set; }
+    [Required]
+    [MaxLength(64)]
+    public string DataType { get; set; }
 
     public ulong? StartBlock { get; set; }
 
