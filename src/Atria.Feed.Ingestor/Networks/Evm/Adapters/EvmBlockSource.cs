@@ -1,9 +1,8 @@
 using Atria.Feed.Ingestor.Interfaces;
 using Atria.Feed.Ingestor.Models;
-using Atria.Feed.Ingestor.Networks.Evm.Clients;
-using Atria.Feed.Ingestor.Networks.Evm.Clients.Handlers;
-using Atria.Feed.Ingestor.Networks.Evm.Clients.Http;
-using Atria.Feed.Ingestor.Networks.Evm.Models;
+using Atria.Feed.Ingestor.Networks.Evm.Node.Clients;
+using Atria.Feed.Ingestor.Networks.Evm.Node.Handlers;
+using Atria.Feed.Ingestor.Networks.Evm.Node.Models;
 using System.Numerics;
 
 namespace Atria.Feed.Ingestor.Networks.Evm.Adapters;

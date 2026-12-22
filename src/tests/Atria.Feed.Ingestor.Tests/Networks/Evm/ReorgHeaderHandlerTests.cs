@@ -1,6 +1,6 @@
 using Atria.Feed.Ingestor.Config.Options;
-using Atria.Feed.Ingestor.Networks.Evm.Clients.Handlers;
-using Atria.Feed.Ingestor.Networks.Evm.Clients.Http;
+using Atria.Feed.Ingestor.Networks.Evm.Node;
+using Atria.Feed.Ingestor.Networks.Evm.Node.Handlers;
 using FluentAssertions;
 using Microsoft.Extensions.Options;
 using System.Net;

@@ -1,9 +1,8 @@
 using Atria.Common.Messaging.ServiceBus;
 using Atria.Feed.Ingestor.Extensions;
 using Atria.Feed.Ingestor.Interfaces;
-using Atria.Feed.Ingestor.Networks.Evm.Clients;
-using Atria.Feed.Ingestor.Networks.Evm.Clients.Factory;
-using Atria.Feed.Ingestor.Networks.Evm.Interfaces;
+using Atria.Feed.Ingestor.Networks.Evm.Node.Clients.ClientFactory;
+using Atria.Feed.Ingestor.Networks.Evm.Node.Clients.Interfaces;
 using Atria.Feed.Ingestor.Services;
 using Atria.Feed.Ingestor.Services.RealtimePublisher;
 using Atria.Feed.Ingestor.Tests.Fakes;

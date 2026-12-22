@@ -1,10 +1,10 @@
 using Atria.Feed.Ingestor.Config.Options;
 using Atria.Feed.Ingestor.Interfaces;
 using Atria.Feed.Ingestor.Models;
-using Atria.Feed.Ingestor.Networks.Evm.Composition;
-using Atria.Feed.Ingestor.Networks.Evm.Contracts.BlockWithLogs;
-using Atria.Feed.Ingestor.Networks.Evm.Contracts.BlockWithTransactions;
-using Atria.Feed.Ingestor.Networks.Evm.Contracts.DebugTrace;
+using Atria.Feed.Ingestor.Networks.Evm.Configuration;
+using Atria.Feed.Ingestor.Networks.Evm.DataTypeModels.BlockWithLogs;
+using Atria.Feed.Ingestor.Networks.Evm.DataTypeModels.BlockWithTraces;
+using Atria.Feed.Ingestor.Networks.Evm.DataTypeModels.BlockWithTransactions;
 using Microsoft.Extensions.Options;
 
 namespace Atria.Feed.Ingestor.Networks.Evm.Adapters;

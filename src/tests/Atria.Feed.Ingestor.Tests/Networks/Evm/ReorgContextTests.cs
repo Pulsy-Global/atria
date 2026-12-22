@@ -1,4 +1,4 @@
-using Atria.Feed.Ingestor.Networks.Evm.Clients.Handlers;
+using Atria.Feed.Ingestor.Networks.Evm.Node.Handlers;
 using FluentAssertions;
 
 namespace Atria.Feed.Ingestor.Tests.Networks.Evm;

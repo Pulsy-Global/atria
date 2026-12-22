@@ -2,7 +2,7 @@ using Atria.Feed.Ingestor.Config.Options;
 using Atria.Feed.Ingestor.Extensions;
 using Atria.Feed.Ingestor.Interfaces;
 using Atria.Feed.Ingestor.Models;
-using Atria.Feed.Ingestor.Networks.Evm.Clients;
+using Atria.Feed.Ingestor.Networks.Evm.Node;
 using Atria.Feed.Ingestor.Services;
 using Atria.Feed.Ingestor.Services.RealtimePublisher;
 using Atria.Feed.Ingestor.Tests.Fakes;
